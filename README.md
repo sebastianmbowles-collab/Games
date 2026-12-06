@@ -51,3 +51,14 @@ Private Shelly, a white egg, fights in Egg War III to win back the Golden Egg fr
 
 Supplies built in the factory carry into the other modes. Voice lines are listed in `EggshellVoiceScript.md`; recordings go in a `voices/` folder.
 Source lives in `src/eggshell/`; rebuild the file with `sh src/eggshell/build.sh`.
+
+## POCKET MONEY
+
+`PocketMoney.html` is a chores game, all in one file. Open it in any browser (arrow keys on a computer, or tap and swipe on an iPad).
+Marcus does jobs for the 8 neighbors on his street to save $500 for a BS6 console. Design notes are in `PocketMoneyDesign.md`.
+
+- **Mowing**: a sliding puzzle. The green riding mower slides until it hits a rock, tree, bush or gnome. Mow every square; fewer moves = more stars = more pay. Undo, Restart and Hint (a hint means 2 stars at most). Golden gnomes are worth $20.
+- **Street**: Luna the dog and Marcus's little sister (with her bubble toy mower) follow him. Mom pays for the practice lawn, Dad grills free burgers, the ice cream truck sells treats, and the Corner Store sells hats, outfits, toys, pranks, mower paint, a jar lock and the BS6.
+- **Big Bro** sneaks up to steal coins: tap him (or press X) to prank him with the water blaster, silly string, tomato sauce bomb or slime blaster.
+- **Secret game**: buy the BS6 to play Mower in Space and fight the Mega Grass Planet.
+- Rain button, trophies, and auto-save in the browser.
