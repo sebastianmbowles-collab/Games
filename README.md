@@ -58,6 +58,11 @@ Source lives in `src/eggshell/`; rebuild the file with `sh src/eggshell/build.sh
 Marcus does jobs for the 8 neighbors on his street to save $500 for a BS6 console. Design notes are in `PocketMoneyDesign.md`.
 
 - **Mowing**: a sliding puzzle. The green riding mower slides until it hits a rock, tree, bush or gnome. Mow every square; fewer moves = more stars = more pay. Undo, Restart and Hint (a hint means 2 stars at most). Golden gnomes are worth $20.
+- **Odd jobs**: each neighbor also offers one of four other chores, which take turns:
+  - **Rake leaves**: walk over leaves to pick them up, drop them at the edge of the pile (walking into it scatters it), watch for wind, then jump in. Bigger pile = bigger bonus.
+  - **Wash the car**: rub the mud off a car, van, truck, sports car or boat before the neighbor comes back. The timer gets shorter each time; rain helps.
+  - **Walk the dog**: a runner. Jump over trash cans, skateboards, cats and puddles.
+  - **Clean the room**: pack falling toys, clothes and books into the closet. Full rows fold away; overfill it and the door bursts open.
 - **Street**: Luna the dog and Marcus's little sister (with her bubble toy mower) follow him. Mom pays for the practice lawn, Dad grills free burgers, the ice cream truck sells treats, and the Corner Store sells hats, outfits, toys, pranks, mower paint, a jar lock and the BS6.
 - **Big Bro** sneaks up to steal coins: tap him (or press X) to prank him with the water blaster, silly string, tomato sauce bomb or slime blaster.
 - **Secret game**: buy the BS6 to play Mower in Space and fight the Mega Grass Planet.
