@@ -64,6 +64,8 @@ Marcus does jobs for the 8 neighbors on his street to save $500 for a BS6 consol
   - **Walk the dog**: a runner. Jump over trash cans, skateboards, cats and puddles.
   - **Clean the room**: pack falling toys, clothes and books into the closet. Full rows fold away; overfill it and the door bursts open.
 - **Street**: Luna the dog and Marcus's little sister (with her bubble toy mower) follow him. Mom pays for the practice lawn, Dad grills free burgers, the ice cream truck sells treats, and the Corner Store sells hats, outfits, toys, pranks, mower paint, a jar lock and the BS6.
-- **Big Bro** sneaks up to steal coins: tap him (or press X) to prank him with the water blaster, silly string, tomato sauce bomb or slime blaster.
+- **Marcus's room** (ask Mom): a poster wall (BS6 and LeBron Wasoski), toy and trophy shelves, and the **Lawn Maker** on his desk to build, save (3 slots) and test your own lawns.
+- **Neighbors** give gifts at 2 and 4 hearts: cookies, an old toy, or mower parts.
+- **Big Bro** sometimes hides a toy (in a bush, a leaf pile, on a roof, or under Marcus's bed) or sneaks an extra gnome onto a lawn. He also sneaks up to steal coins: tap him (or press X) to prank him with the water blaster, silly string, tomato sauce bomb or slime blaster.
 - **Secret game**: buy the BS6 to play Mower in Space and fight the Mega Grass Planet.
 - Rain button, trophies, and auto-save in the browser.
