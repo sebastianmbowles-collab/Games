@@ -310,7 +310,7 @@ const ACH = [
   ['packer', 'Closet Champ', "Clean a kid's room"],
   ['neat', 'Neat Freak', 'Get 3 stars cleaning a room'],
   ['editor', 'Lawn Designer', 'Test a lawn you made'],
-  ['found', 'Finders Keepers', 'Find a toy Big Bro hid'],
+  ['found', 'Finders Keepers', 'Find a toy Jake hid'],
   ['bs6', 'BS6 OWNER!', 'Buy the BS6']
 ];
 function award(id) {
@@ -391,9 +391,9 @@ const NB = [
 ];
 const UNLOCK = [0, 2, 4, 7, 10, 14, 18, 23]; // jobs finished before each neighbor hires you
 const LOOKS = {
-  mom: { skin: '#f3c4a2', hair: '#3b2f2a', eye: '#7a98ab', shirt: '#e85d75', pants: '#3b4a8a', shoes: '#7b2cbf', long: true },
-  dad: { skin: '#eebd9a', hair: '#5b5552', eye: '#7a98ab', quiff: true, stubble: true, shirt: '#f2f2f2', pants: '#4a4a4a', shoes: '#3e2723', apron: true },
-  bro: { skin: '#f3c4a2', hair: '#3b3330', eye: '#7a98ab', shirt: '#3d3d5c', pants: '#222222', shoes: '#c1121f', spiky: true, s: 1.12, smirk: true },
+  mom: { skin: '#f7d2b6', hair: '#7a3f22', eye: '#8b6d3a', wavy: true, earrings: true, shirt: '#e85d75', pants: '#3b4a8a', shoes: '#7b2cbf', long: true },
+  dad: { skin: '#eebd9a', hair: '#8a8580', eye: '#7a98ab', quiff: true, stubble: true, glasses: true, s: 1.12, shirt: '#f2f2f2', pants: '#4a4a4a', shoes: '#3e2723', apron: true },
+  bro: { skin: '#f0c09c', hair: '#2a2321', eye: '#5f8f55', freckles: true, headphones: true, shirt: '#3d3d5c', pants: '#222222', shoes: '#c1121f', spiky: true, s: 1.12, smirk: true },
   shop: { skin: '#e0ac69', hair: '#5a3825', shirt: '#2a9d8f', pants: '#264653', shoes: '#222222', apron: true },
   truck: { skin: '#f1c27d', hair: '#ffffff', shirt: '#ffafcc', pants: '#ffffff', shoes: '#222222', hat: 'paper' }
 };
@@ -405,18 +405,13 @@ function marcusLook() {
   if (S.outfit === 'super') { L.shirt = '#d62828'; L.pants = '#1d3557'; L.shoes = '#d62828'; }
   return L;
 }
-function sisLook() {
-  const m = marcusLook();
-  return { skin: '#f3c4a2', hair: '#4a4240', eye: '#7a98ab', hoodie: m.hoodie, shirt: m.shirt, pants: m.pants, shoes: '#ff70a6', s: 0.68, pigtails: true, outfit: S.outfit, hat: S.hat === 'cap' ? null : S.hat };
-}
 function whoName(w) {
   if (typeof w === 'number') return NB[w].name;
-  return { marcus: 'Marcus', mom: 'Mom', dad: 'Dad', bro: 'Big Bro', sis: 'Sister', shop: 'Shopkeeper', truck: 'Ice Cream', sign: 'Sign' }[w] || '';
+  return { marcus: 'Marcus', mom: 'Mom', dad: 'Dad', bro: 'Jake', shop: 'Shopkeeper', truck: 'Ice Cream', sign: 'Sign' }[w] || '';
 }
 function lookOf(w) {
   if (typeof w === 'number') return NB[w].look;
   if (w === 'marcus') return marcusLook();
-  if (w === 'sis') return Object.assign({}, sisLook(), { s: 1 });
   return LOOKS[w] || LOOKS.mom;
 }
 function drawPortrait(w, x, y) {
@@ -517,6 +512,18 @@ function drawHead(L, time) {
   else ctx.arc(12, -89, 4.5, 0.25, Math.PI * 0.85);
   ctx.lineWidth = 2; ctx.strokeStyle = OL; ctx.stroke();
   circle(6, -88, 3); ctx.fillStyle = 'rgba(255,120,120,0.25)'; ctx.fill();
+  if (L.freckles) { ctx.fillStyle = '#b5651d'; [[5, -91], [8, -89], [4, -87], [14, -90], [16, -88]].forEach(q => { circle(q[0], q[1], 0.9); ctx.fill(); }); }
+  if (L.glasses) {
+    ctx.lineWidth = 2; ctx.strokeStyle = '#222';
+    rr(6, -102, 11, 9, 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -98); ctx.lineTo(-2, -97); ctx.stroke();
+  }
+  if (L.earrings) { circle(-3, -85, 2.4); ctx.fillStyle = '#ffd23f'; ctx.fill(); outline(1); }
+  if (L.wavy) {
+    ctx.fillStyle = L.hair;
+    [[-16, -84], [-12, -76], [-18, -74]].forEach(q => { circle(q[0], q[1], 6); ctx.fill(); });
+    ctx.beginPath(); ctx.arc(2, -97, 18, Math.PI * 1.05, Math.PI * 1.75); ctx.quadraticCurveTo(10, -108, 16, -103); ctx.lineTo(2, -110); ctx.closePath(); ctx.fill();
+  }
   drawHat(L.hat, time);
 }
 // x,y = feet. face = 1 right / -1 left
@@ -548,6 +555,11 @@ function drawPerson(x, y, L, face, t, moving, ex) {
   shoe(-3 - sw * 13, -4, L, -0.2);
   // body
   rr(-13, -78, 26, 44, 11); ctx.fillStyle = vgrad(-78, -34, L.shirt); ctx.fill(); outline(3);
+  if (L.headphones) {
+    ctx.beginPath(); ctx.arc(2, -76, 11, 0.1, Math.PI - 0.1); ctx.lineWidth = 3; ctx.strokeStyle = '#222'; ctx.stroke();
+    ell(12, -74, 4, 5.5); ctx.fillStyle = '#e63946'; ctx.fill(); outline(1.5);
+    ell(-8, -74, 4, 5.5); ctx.fillStyle = '#e63946'; ctx.fill(); outline(1.5);
+  }
   if (L.hoodie) {
     ell(-9, -75, 12, 8, -0.3); ctx.fillStyle = shade(L.shirt, 0.12); ctx.fill(); outline(2.5);
     limb(6, -75, 5, -61, 1.6, '#f1f1f1'); limb(11, -75, 11, -62, 1.6, '#f1f1f1');
@@ -687,14 +699,6 @@ function drawKite(x, y, hx, hy, time) {
   ctx.beginPath(); ctx.moveTo(0, 22);
   for (let i = 1; i < 6; i++) ctx.lineTo(Math.sin(time * 4 + i) * 6, 22 + i * 9);
   ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.restore();
-}
-function drawToyMower(x, y, face) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
-  limb(-14, -30, 2, -6, 2.5, '#555');
-  rr(0, -14, 22, 10, 4); ctx.fillStyle = vgrad(-14, -4, '#ff70a6'); ctx.fill(); outline(2);
-  circle(4, -2, 4); ctx.fillStyle = '#333'; ctx.fill(); circle(18, -2, 4); ctx.fill();
-  circle(11, -16, 4); ctx.fillStyle = 'rgba(180,230,255,0.8)'; ctx.fill(); outline(1.5);
   ctx.restore();
 }
 
@@ -841,9 +845,8 @@ const STORE_X = 300, TRUCK_X = 2640, HOME_X = 5020, GRILL_X = 5250, WORLD_W = 54
 function houseX(i) { return 820 + (7 - i) * 520; }
 const ST = {
   x: HOME_X - 60, face: -1, walkT: 0, moving: false, cam: HOME_X - W / 2,
-  luna: { x: HOME_X, face: -1, t: 0, moving: false }, sis: { x: HOME_X + 60, face: -1, t: 0, moving: false },
   robot: { x: HOME_X + 110, face: -1 },
-  hold: null, holdT: 0, bro: null, broT: 30, parts: [], jingled: false, sisBubbleT: 0, spray: 0
+  hold: null, holdT: 0, bro: null, broT: 30, parts: [], jingled: false, spray: 0
 };
 const CLOUDS = []; { const r = mulberry(7); for (let i = 0; i < 14; i++) CLOUDS.push({ x: r() * 1800, y: 30 + r() * 130, s: 0.6 + r() * 0.8 }); }
 const FARTREES = []; { const r = mulberry(9); for (let x = -200; x < WORLD_W * 0.5 + W; x += 70 + r() * 90) FARTREES.push({ x, s: 0.7 + r() * 0.6, c: r() < 0.5 ? '#4f9d47' : '#5aac4f' }); }
@@ -950,10 +953,7 @@ function streetUpdate(dt) {
     if (Math.abs(dx) > 10) { const s = Math.min(Math.abs(dx) * 5, board ? 600 : 400); f.x += Math.sign(dx) * s * dt; f.face = Math.sign(dx); f.t += dt * 11; f.moving = true; }
     else f.moving = false;
   };
-  follow(ST.luna, ST.x - ST.face * 62);
-  follow(ST.sis, ST.x - ST.face * 128);
-  follow(ST.robot, ST.x - ST.face * 185);
-  if (ST.sis.moving) { ST.sisBubbleT -= dt; if (ST.sisBubbleT <= 0) { ST.sisBubbleT = 0.18; ST.parts.push({ x: ST.sis.x + ST.sis.face * 14, y: FEET - 20, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, t: 2, bubble: true, r: 3 + Math.random() * 4 }); } }
+  follow(ST.robot, ST.x - ST.face * 70);
   ST.cam = clamp(ST.x - W / 2, 0, WORLD_W - W);
   if (ST.holdT > 0) { ST.holdT -= dt; if (ST.holdT <= 0) ST.hold = null; }
   if (ST.shoutT > 0) ST.shoutT -= dt;
@@ -976,7 +976,7 @@ function streetUpdate(dt) {
         b.face = ST.x > b.x ? 1 : -1; b.x += b.face * 150 * dt;
         if (Math.abs(b.x - ST.x) < 34) {
           if (S.owned.lock) { b.say = "ARGH! A LOCK?! Not fair!"; b.sayT = 2; sfx('no'); }
-          else { const amt = Math.min(5, S.money); S.money -= amt; S.stolen += amt; save(); b.say = "Thanks for the $" + amt + ", nerd!"; b.sayT = 2.5; sfx('steal'); toast('Big Bro stole $' + amt + '! Tap him next time!', '#c1121f'); }
+          else { const amt = Math.min(5, S.money); S.money -= amt; S.stolen += amt; save(); b.say = "Thanks for the $" + amt + ", nerd!"; b.sayT = 2.5; sfx('steal'); toast('Jake stole $' + amt + '! Tap him next time!', '#c1121f'); }
           b.state = 'flee';
         }
       } else if (b.state === 'splat') {
@@ -1207,9 +1207,6 @@ function drawStreetWorld(cam, live) {
     // characters on the sidewalk
     const board = toyActive('skateboard');
     if (toyActive('robot')) drawRobot(ST.robot.x, FEET, time);
-    drawToyMower(ST.sis.x + ST.sis.face * 4, FEET, ST.sis.face);
-    drawPerson(ST.sis.x - ST.sis.face * 10, FEET, sisLook(), ST.sis.face, ST.sis.t, ST.sis.moving, {});
-    drawDog(ST.luna.x, FEET + 2, '#e8e4dc', ST.luna.face, ST.luna.t, ST.luna.moving, false, 0.85);
     const ex = { board };
     if (ST.spray > 0) ex.hold = ST.sprayKind;
     else if (ST.hold) ex.hold = ST.hold;
@@ -2234,7 +2231,7 @@ function drawRoom() {
   choreOverlay();
 }
 
-// ---------------- Big Bro mischief: hidden toys + sneaky gnomes
+// ---------------- Jake mischief: hidden toys + sneaky gnomes
 function toyActive(id) { return S.owned[id] && S.toyOn[id] && !(S.hidden && S.hidden.id === id); }
 const HIDE_PLACES = { bush: 'in a bush', roof: 'on a roof', leaves: 'in a leaf pile', bed: 'under your bed' };
 function maybeHideToy() {
@@ -2247,7 +2244,7 @@ function maybeHideToy() {
   const x = place === 'bush' ? houseX(hi) - 52 : place === 'roof' ? houseX(hi) + 110 : place === 'leaves' ? houseX(hi) + 260 : 0;
   S.hidden = { id, place, x }; save();
   const name = ITEMS.find(it => it.id === id).name;
-  setTimeout(() => toast('Big Bro hid your ' + name + ' ' + HIDE_PLACES[place] + '!', '#c1121f'), 600);
+  setTimeout(() => toast('Jake hid your ' + name + ' ' + HIDE_PLACES[place] + '!', '#c1121f'), 600);
 }
 function findHidden() {
   const h = S.hidden; if (!h) return;
@@ -2284,7 +2281,7 @@ function broGnome(lv) {
     const cp = { size: lv.size, cells: lv.cells.slice(), obs: lv.obs.slice(), start: lv.start, gold: lv.gold, solution: [] };
     cp.cells[g] = 1; cp.obs[g] = 'G';
     const r = solve(cp, sp, 1n << BigInt(sp), 150000);
-    if (Array.isArray(r)) { cp.opt = r.length; cp.solution = r; cp.broMsg = 'Big Bro snuck an extra gnome onto the lawn! Hehehe...'; return cp; }
+    if (Array.isArray(r)) { cp.opt = r.length; cp.solution = r; cp.broMsg = 'Jake snuck an extra gnome onto the lawn! Hehehe...'; return cp; }
   }
   return lv;
 }
@@ -2487,7 +2484,7 @@ const ITEMS = [
   { id: 'paint_purple', cat: 4, name: 'Purple Paint', price: 12, color: '#9d4edd' },
   { id: 'flames', cat: 4, name: 'Flame Stickers', price: 20 },
   { id: 'horn', cat: 4, name: 'Mower Horn', price: 8, desc: 'HONK HONK!' },
-  { id: 'lock', cat: 5, name: 'Jar Lock', price: 20, desc: 'Stops Big Bro stealing!' },
+  { id: 'lock', cat: 5, name: 'Jar Lock', price: 20, desc: 'Stops Jake stealing!' },
   { id: 'bs6', cat: 5, name: 'BS6 Console', price: 500, desc: 'THE DREAM!' }
 ];
 const TABS = ['Hats', 'Outfits', 'Toys', 'Pranks', 'Mower', 'Special'];

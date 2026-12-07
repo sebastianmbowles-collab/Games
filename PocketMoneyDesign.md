@@ -69,3 +69,6 @@
 ## Later changes
 - Marcus now looks like the player's dad as a kid: light skin, dark swept-up hair (quiff), blue-gray eyes, black hoodie with white strings. Free "No Hat" option shows the hair.
 - The whole family matches Marcus (they made him!): Mom, Dad (grown-up quiff, grayer hair, stubble), Sister and Big Bro all have light skin, dark hair and blue-gray eyes.
+- Removed the little sister (Lily) and Luna the dog from the street. Neighbors' dogs stay (they're needed for the dog-walking chore).
+- Big Bro is named Jake.
+- Each family member looks like their own person: Mom (long wavy chestnut hair, hazel eyes, earrings), Dad (gray swept-up hair, stubble, glasses, tall), Jake (dark spiky hair, green eyes, freckles, red headphones).
