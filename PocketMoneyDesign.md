@@ -65,3 +65,6 @@
 - Build: keep building until the player says stop. One HTML file.
 - First screen: title (sunny street, POCKET MONEY) + big PLAY button.
 - Extra revenge items: silly string, tomato sauce bomb, slime blaster (kid-friendly swap for "acid").
+
+## Later changes
+- Marcus now looks like the player's dad as a kid: light skin, dark swept-up hair (quiff), blue-gray eyes, black hoodie with white strings. Free "No Hat" option shows the hair.

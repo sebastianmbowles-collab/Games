@@ -55,7 +55,7 @@ Source lives in `src/eggshell/`; rebuild the file with `sh src/eggshell/build.sh
 ## POCKET MONEY
 
 `PocketMoney.html` is a chores game, all in one file. Open it in any browser (arrow keys on a computer, or tap and swipe on an iPad).
-Marcus does jobs for the 8 neighbors on his street to save $500 for a BS6 console. Design notes are in `PocketMoneyDesign.md`.
+Marcus (a kid version of the designer's dad, in a black hoodie) does jobs for the 8 neighbors on his street to save $500 for a BS6 console. Design notes are in `PocketMoneyDesign.md`.
 
 - **Mowing**: a sliding puzzle. The green riding mower slides until it hits a rock, tree, bush or gnome. Mow every square; fewer moves = more stars = more pay. Undo, Restart and Hint (a hint means 2 stars at most). Golden gnomes are worth $20.
 - **Odd jobs**: each neighbor also offers one of four other chores, which take turns:
