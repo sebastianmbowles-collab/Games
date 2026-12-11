@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Finger Snake</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finger Snake">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="FingerSnakeIcon.png">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;background:#0e1a12;color:#f4ffe9;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"Press Start 2P",monospace}
@@ -29,8 +34,6 @@ p{font-size:clamp(10px,1.8vw,14px);line-height:1.9;max-width:640px;margin:0;colo
 .btn:active{transform:translateY(4px);box-shadow:none}
 .btn.big{animation:glow 1.2s ease-in-out infinite}
 @keyframes glow{50%{background:#3fa452;border-color:#ffd23f}}
-#tap{font-size:clamp(14px,3vw,26px);color:#ffd23f;animation:blink 1s steps(2) infinite}
-@keyframes blink{50%{opacity:0}}
 #how{display:flex;gap:14px;align-items:center;font-size:clamp(22px,5vw,44px);background:rgba(0,0,0,.35);border:3px dashed #7bd389;border-radius:14px;padding:10px 18px}
 #how small{font-size:clamp(8px,1.4vw,11px);display:block;color:#bfe6b4}
 #how div{text-align:center}
@@ -65,14 +68,9 @@ p{font-size:clamp(10px,1.8vw,14px);line-height:1.9;max-width:640px;margin:0;colo
   <div id="lost"></div>
 </div>
 
-<!-- 1. tap screen (iPads need one tap before music can play) -->
-<div id="splash" class="screen">
-  <h1>FINGER<span>SNAKE</span></h1>
-  <div id="tap">👆 TAP TO START 👆</div>
-</div>
 
 <!-- 2. title screen -->
-<div id="title" class="screen hide">
+<div id="title" class="screen">
   <h1>FINGER<span>SNAKE</span></h1>
   <div id="how">
     <div>☝️<small>Hold up<br>your finger</small></div>➜
@@ -114,7 +112,7 @@ const STAR_AT=[1,10,20];    // apples needed for 1, 2 and 3 stars
 let S=30;                   // size of one square in pixels
 let snake,dir,apple,score,timeLeft,playing=false,lastStep=0,lastSec=0;
 let finger=null;            // where the finger is, in grid units
-let handSeen=false,mode='camera',landmarker=null,best=0,screen='splash';
+let handSeen=false,mode='camera',landmarker=null,best=0,screen='title';
 let muted=false;
 try{best=+localStorage.getItem('fingerSnakeBest')||0;muted=localStorage.getItem('fingerSnakeMute')==='1'}catch(e){}
 $('best').textContent=best;
@@ -122,7 +120,7 @@ $('mute').textContent=muted?'🔇':'🔊';
 
 function show(name){
   screen=name;
-  for(const id of['splash','title','over'])$(id).classList.toggle('hide',id!==name);
+  for(const id of['title','over'])$(id).classList.toggle('hide',id!==name);
   $('wrap').classList.toggle('hide',!(name==='game'||name==='over'));
   if(name==='title')$('bestT').textContent=best?'🏆 Best score: '+best+' apples':'';
 }
@@ -227,23 +225,35 @@ $('mute').onclick=e=>{
 };
 
 // ================= CAMERA + HAND TRACKING =================
+// start loading the hand finder straight away, while you look at the title screen
+let finderReady=null;
+function loadFinder(){
+  if(!finderReady)finderReady=(async()=>{
+    const {HandLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1});
+    try{return await HandLandmarker.createFromOptions(files,opts('GPU'))}
+    catch(e){return await HandLandmarker.createFromOptions(files,opts('CPU'))}
+  })();
+  finderReady.catch(()=>{finderReady=null});   // if it fails, try again next time
+  return finderReady;
+}
+const inViewer=window.top!==window.self;     // inside the Claude app's viewer, the camera is never allowed
 async function startCamera(){
   const st=$('status');
-  if(landmarker)return true;
+  if(landmarker&&vid.srcObject)return true;
+  if(inViewer){st.innerHTML='📷 The camera can\'t work inside this viewer.<br>Open the game in the Safari app instead!';return false}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='This browser can\'t use the camera here. Try "Practice with touch".';return false}
   try{
     st.textContent='Asking to use the camera…';
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
     vid.srcObject=stream;await vid.play();
-    st.textContent='Loading the hand finder… (the first time takes a bit)';
-    const {HandLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-    const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1});
-    try{landmarker=await HandLandmarker.createFromOptions(files,opts('GPU'))}
-    catch(e){landmarker=await HandLandmarker.createFromOptions(files,opts('CPU'))}
+    if(!landmarker){st.textContent='Getting the hand finder ready…';landmarker=await loadFinder()}
     st.textContent='';return true;
   }catch(e){
-    st.textContent='Camera didn\'t work ('+(e.name||'error')+'). Allow the camera, or try "Practice with touch".';
+    st.innerHTML=e.name==='NotAllowedError'
+      ?'📷 The camera isn\'t allowed. In Safari tap <b>aA</b> → Website Settings → Camera → Allow, then reload.'
+      :'Camera didn\'t work ('+(e.name||'error')+'). Try again, or "Practice with touch".';
     return false;
   }
 }
@@ -293,7 +303,7 @@ function countdown(){
     if(n>0){c.textContent=n;SFX.count()}
     else if(n===0){c.textContent='GO!';SFX.go()}
     else{clearInterval(t);c.classList.add('hide');playing=true;lastStep=lastSec=performance.now();playSong('game')}
-  },750);
+  },500);
 }
 // turn toward the finger, but never straight back into your own neck
 function chooseDir(){
@@ -401,7 +411,7 @@ function drawBg(t){
   bgc.fillStyle='#0e1a12';bgc.fillRect(0,0,W,H);
   const T=44;bgc.fillStyle='#122318';
   for(let x=0;x<W;x+=T)for(let y=0;y<H;y+=T)if(((x+y)/T)%2===0)bgc.fillRect(x,y,T,T);
-  if(screen==='splash'||screen==='title'){
+  if(screen==='title'){
     for(const a of bgApples){a.y-=a.sp*16;if(a.y<-.1){a.y=1.1;a.x=Math.random()}
       bgc.globalAlpha=.55;drawApple(bgc,a.x*W,a.y*H+Math.sin(t/600+a.x*9)*10,36*a.s);bgc.globalAlpha=1}
     // big snake following a looping path
@@ -439,7 +449,8 @@ function loop(t){
 }
 
 // ================= BUTTONS =================
-$('splash').onclick=()=>{audioOn();SFX.go();show('title');playSong('title')};
+// the iPad only lets music start after a tap, so the first tap anywhere starts the title song
+addEventListener('pointerdown',()=>{if(!ac){audioOn();if(screen==='title')playSong('title')}},{once:true});
 $('go').onclick=async()=>{audioOn();SFX.click();$('go').disabled=true;mode='camera';
   const ok=await startCamera();$('go').disabled=false;
   if(ok)newGame()};
@@ -449,7 +460,8 @@ $('menu').onclick=()=>{SFX.click();confettiBits=[];show('title');playSong('title
 
 snake=[{x:7,y:8},{x:6,y:8},{x:5,y:8}];dir={x:1,y:0};apple={x:11,y:8};
 window.game={get apple(){return apple},get snake(){return snake}};   // handy for testing
-fit();show('splash');requestAnimationFrame(loop);
+fit();show('title');requestAnimationFrame(loop);
+if(!inViewer)loadFinder().catch(()=>{});
 </script>
 </body>
 </html>
