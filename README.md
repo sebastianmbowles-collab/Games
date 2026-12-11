@@ -51,3 +51,10 @@ Private Shelly, a white egg, fights in Egg War III to win back the Golden Egg fr
 
 Supplies built in the factory carry into the other modes. Voice lines are listed in `EggshellVoiceScript.md`; recordings go in a `voices/` folder.
 Source lives in `src/eggshell/`; rebuild the file with `sh src/eggshell/build.sh`.
+
+## FINGER SNAKE
+
+`FingerSnake.html` is Snake that you steer without touching the screen: the camera finds the tip of your pointer finger and the snake turns toward it. Made for iPad (front camera), all in one file.
+Classic grid, apples, 60 seconds; hitting a wall or your own tail ends the game, and if your hand leaves the camera the snake keeps going straight. There's a "practice with touch" mode too.
+It has a title screen, a game over screen with stars, chiptune music and sound effects. Hand tracking uses Google's MediaPipe, loaded from the internet, so it needs a connection and must be opened over https (not as a downloaded file).
+`ClaudeBuildsAGame.html` is a little Snake mini-game to play while waiting.
