@@ -8,7 +8,7 @@ export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i-
 
 const KEY = 'fnaf-day-shift-v1'
 const fresh = () => ({
-  day: 1, step: 0, clock: 360, maxDay: 1, started: false, docs: [], friend: {}, met: [], minis: {}, endings: [], cond: 0, fixed: [], pos: null,
+  day: 1, step: 0, clock: 360, maxDay: 1, started: false, docs: [], friend: {}, guard: 0, met: [], minis: {}, endings: [], cond: 0, fixed: [], pos: null,
   set: { music: 0.6, sfx: 0.8, voice: true, scares: true, hints: true, sens: 1, quality: 1 },
 })
 export const S = fresh()
@@ -101,7 +101,8 @@ function sched() {
     nextT += sp; pos++
   }
 }
-const V = { freddy: [0.55, 0.92], bonnie: [1.05, 1.15], chica: [1.6, 1.1], foxy: [0.35, 0.95], polly: [1.8, 1.25], marionette: [1.25, 0.72], bb: [2, 1.2], fredbear: [0.45, 0.8], springbonnie: [0.85, 1.05], scorchtrap: [0.05, 0.6], supervisor: [0.95, 1.05] }
+// Animatronics never talk. Only people do.
+const V = { supervisor: [0.95, 1.05] }
 export function speak(who, text) {
   if (!S.set.voice) return
   const v = V[who]; if (!v) return

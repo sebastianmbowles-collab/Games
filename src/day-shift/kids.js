@@ -4,10 +4,10 @@ const RISKY = [['the Kitchen', 8, 59], ['the front doors', 40, 55], ['the Staff 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export function makeKids(crowd) {
   const kids = crowd.filter((c) => c.i % 3 !== 1); kids.forEach((k, n) => { k.name = NAMES[n % NAMES.length]; k.hx = k.x; k.hz = k.z; k.hy = k.rig.root.rotation.y })
-  const o = { kids, saved: 0, lost: 0, cheerAt: 0, next: 0 }
+  const o = { kids, saved: 0, lost: 0, cheered: 0, cheerAt: 0, next: 0 }
   const home = (k) => { k.st = ''; k.path = null; k.x = k.hx; k.z = k.hz; k.yaw = k.hy; k.fun = 100; k.mv = 0 }
   o.sendHome = home
-  o.reset = () => { o.saved = o.lost = o.cheerAt = 0; o.next = 25; kids.forEach((k, n) => { home(k); k.fun = 50 + (n * 37) % 45 }) }
+  o.reset = () => { o.saved = o.lost = o.cheered = o.cheerAt = 0; o.next = 25; kids.forEach((k, n) => { home(k); k.fun = 50 + (n * 37) % 45 }) }
   o.here = () => kids.filter((k) => k.rig.root.visible)
   o.away = () => kids.filter((k) => k.st === 'stray' || k.st === 'follow' || k.st === 'lured')
   const walk = (k, x, z, sp, dt) => { const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz), s = Math.min(d, sp * dt); if (d > 0.01) { k.x += dx / d * s; k.z += dz / d * s; k.yaw = Math.atan2(dx, dz) } k.mv = 1; return d - s < 0.12 }
@@ -33,7 +33,7 @@ export function makeKids(crowd) {
   o.things = (P, T, g) => {
     const L = kids.filter((k) => k.st === 'stray' && k.rig.root.visible).map((k) => ({ x: k.x, z: k.z, r: 2.6, p: 1.4, t: `Take ${k.name}'s hand`, f: () => { k.st = 'follow'; k.path = null; g.sfx('pop'); g.toast(`${k.name} is with you. Walk them back to their show!`) } }))
     const near = o.here().filter((k) => !k.st && dist(k, P) < 5), b = near.sort((a, c) => dist(a, P) - dist(c, P))[0]
-    if (b && T > o.cheerAt && near.some((k) => k.fun < 75)) L.push({ x: b.x, z: b.z, r: 3, p: 0.45, t: 'Start a cheer!', f: () => { o.cheerAt = T + 8; near.forEach((k) => { k.fun = Math.min(100, k.fun + 45); k.hop = T + 3 }); g.sfx('good'); g.toast(near.length > 1 ? `${near.length} kids are cheering with you!` : `${b.name} is cheering with you!`) } })
+    if (b && T > o.cheerAt && near.some((k) => k.fun < 75)) L.push({ x: b.x, z: b.z, r: 3, p: 0.45, t: 'Start a cheer!', f: () => { o.cheerAt = T + 5; o.cheered += near.length; near.forEach((k) => { k.fun = Math.min(100, k.fun + 45); k.hop = T + 3 }); g.sfx('good'); g.toast(near.length > 1 ? `${near.length} kids are cheering with you!` : `${b.name} is cheering with you!`) } })
     return L
   }
   o.text = () => { const L = o.here(); if (!L.length) return ''; const out = o.away(), fun = Math.round(L.reduce((a, k) => a + k.fun, 0) / L.length); return `Kids safe ${L.length - out.filter((k) => L.includes(k)).length}/${L.length}<br>Fun ${fun}%${out.map((k) => `<br>${k.name}: ${k.st === 'follow' ? 'with you' : k.st === 'lured' ? 'following the light!' : 'going to ' + k.to}`).join('')}` }

@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { $, S, load, save, newCampaign, audioOn, volumes, sfx, music, mood, speak, hush, pick, clamp, lerp, esc } from './core.js'
 import { buildWorld, ROOMS, roomAt, center, collide, heightAt, sees, path, locks, doors, live, isBase, H } from './world.js'
 import { CAST, NINE, buildRig, shockSuit, person, animate, modelRig, custom, storeModel, storedModels } from './chars.js'
-import { DAYS, SIG, TALK, DOCS, KIND, MSGS, CREDITS, ENDINGS } from './story.js'
+import { DAYS, DOCS, KIND, MSGS, CREDITS, ENDINGS } from './story.js'
 import { buildGlimmer, makeGlimmer } from './glimmer.js'
 import { makeKids } from './kids.js'
 import { REPAIR, MINI, stopGames } from './games.js'
@@ -43,7 +43,7 @@ storedModels().then(async (m) => { for (const id in m) try { custom[id] = m[id];
 
 // ---------- game state ----------
 const P = { x: 40, z: 55.6, yaw: 0, pitch: 0, y: 0, bob: 0 }, K = {}, inp = { x: 0, y: 0 }
-let mode = 'menu', T = 0, camView = null, dlg = null, use = null, fixing = null, met = new Set(), camsSeen = new Set(), hunt = null, ev = {}, scan = 0, stun = 0, dead = 0, power = 0, viewer = null, tabApp = null, lastRoom = '', touch = matchMedia('(pointer:coarse)').matches, empty = 0, oldCam = 0
+let mode = 'menu', T = 0, camView = null, dlg = null, use = null, fixing = null, camsSeen = new Set(), hunt = null, ev = {}, scan = 0, stun = 0, dead = 0, power = 0, viewer = null, tabApp = null, lastRoom = '', touch = matchMedia('(pointer:coarse)').matches, empty = 0, oldCam = 0
 if (touch) body.classList.add('touch')
 const setMode = (m) => { mode = m; body.classList.toggle('playing', m === 'play' || m === 'modal'); body.classList.toggle('menu', m === 'menu') }
 const near = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r
@@ -59,10 +59,6 @@ function nextLine() {
   $('#say').innerHTML = `<small>${touch ? 'Tap' : 'E'} to go on</small><h3>${esc(nameOf(w))}</h3>${esc(t)}`; speak(w, t)
 }
 $('#say').onclick = nextLine
-function talk(id) {
-  const first = !met.has(id); met.add(id); if (!S.met.includes(id)) S.met.push(id)
-  if (first) { S.friend[id + S.day] = 1; say([[id, TALK[id][S.day - 1]]]); save() } else say([[id, pick(SIG[id])]]); A[id].wave = T + 1.2
-}
 
 // ---------- panels ----------
 let closeCb = null, locked = false
@@ -88,34 +84,37 @@ function mini(id) {
 function readDoc(id) { const d = DOCS[id], isNew = !S.docs.includes(id); if (isNew) { S.docs.push(id); save() } sfx(d[0] === 'R' ? 'static' : 'paper'); const c = modal(`<h2>${esc(d[1])}</h2><p>${KIND[d[0]]}${d[5] ? ' (Reclaim archive)' : ''}</p><p class="paper">${esc(d[4])}</p><p>${S.docs.length} of ${Object.keys(DOCS).length} found.</p><div class="row"><button id="q">Keep it</button></div>`); on(c, '#q', close) }
 
 // ---------- the story, step by step ----------
-const Use = (id, t, at, label, fn) => ({ id, t, at, label, fn }), Do = (id, t, at, check, enter) => ({ id, t, at, check, enter }), Fix = (who, t, at, line) => ({ id: 'fix' + who, who, t, at: at || HOME[who], line })
+const Use = (id, t, at, label, fn) => ({ id, t, at, label, fn }), Do = (id, t, at, check, enter) => ({ id, t, at, check, enter }), Fix = (who, t, at) => ({ id: 'fix' + who, who, t, at: at || HOME[who] })
+// The main job: look after the children
+let base0 = 0
+const doorsOpen = () => { if (S.clock < 485) { S.clock = 485; toast('8:05 AM. The restaurant is full of children!') } }
+const Guard = (n) => ({ ...Do('guard', () => `Keep the kids safe! Blow out Mister Glimmer's light (${Math.min(n, glim.stopped - base0)}/${n})`, () => glim.on ? [glim.x, glim.z] : null, () => glim.stopped - base0 >= n, () => { doorsOpen(); base0 = glim.stopped; glim.next = Math.min(glim.next, 5) }), label: "Blow out Mister Glimmer's light!" })
+const Cheer = (n) => ({ ...Do('cheer', () => `Cheer up bored kids so they stay near the show (${Math.min(n, kids.cheered - base0)}/${n})`, () => { const k = kids.here().filter((q) => !q.st).sort((a, b) => a.fun - b.fun)[0]; return k ? [k.x, k.z] : null }, () => kids.cheered - base0 >= n, () => { doorsOpen(); base0 = kids.cheered }), label: 'Start a cheer!' })
 const Sup = (id, t, lines) => ({ id, t, sup: 1, at: () => [sup.x, sup.z], label: 'Talk to your supervisor', fn: (n) => say(lines, n) })
 const Out = Use('out', 'Clock out at the machine in the Break Room', [58.8, 12.4], 'Clock out', () => endDay())
 const O = 'oliver', V = 'supervisor'
 const STEPS = [null, [
   Use('sign', 'Sign your papers at the reception desk', [43.7, 51], 'Read the paperwork', (n) => { const c = modal('<h2>Employee liability agreement</h2><div class="paper"><p>1. I will arrive at 6 AM and leave at 12 PM.</p><p>2. I will smile.</p><p>3. If something happens to me, the Company will say it is very sorry, using a printed card.</p><p>4. I understand that the ShockSuits are perfectly safe, except when they are not.</p></div><div class="row"><button id="q">Sign: Oliver Williams</button></div>'); closeCb = n; on(c, '#q', close) }),
-  Sup('hello', 'Say hello to your supervisor', [[V, 'Oliver! Welcome to Pizza Land. Everything here is new, clean and perfectly safe.'], [V, 'Here is your access card and your employee tablet. It has cameras, a map and FazTrack, which always knows where the animatronics are.'], [O, 'Always?'], [V, '…Mostly always. Try the cameras!']]),
+  Sup('hello', 'Say hello to your supervisor', [[V, 'Oliver! Welcome to Pizza Land. Everything here is new, clean and perfectly safe.'], [V, 'Your main job is the children. Keep them happy and keep them close to the shows.'], [V, 'Here is your access card and your employee tablet. It has cameras, a map and FazTrack, which always knows where the animatronics are.'], [O, 'Always?'], [V, '…Mostly always. Try the cameras!']]),
   Do('cams', () => `Open your tablet and look at 3 cameras in FazVision (${camsSeen.size}/3)`, null, () => camsSeen.size >= 3),
-  Do('meet', () => `Meet all nine animatronics (${met.size}/9)`, () => { let b = null, d = 1e9; for (const i of NINE) if (!met.has(i)) { const q = Math.hypot(A[i].x - P.x, A[i].z - P.z); if (q < d) { d = q; b = [A[i].x, A[i].z] } } return b }, () => met.size >= 9),
+  Cheer(5), Guard(1),
   Use('ghost', 'FazTrack says Balloon Boy is in the Kitchen. Go and check', [15, 59], 'Look for Balloon Boy', (n) => say([[O, 'Balloon Boy? …Hello?'], [O, "FazTrack says he is standing right in front of me. There's nobody here."]], n)),
   Sup('report', 'Tell your supervisor about FazTrack', [[O, 'FazTrack showed Balloon Boy in the kitchen, but the kitchen was empty.'], [V, 'Ha! Computers. It probably needs a nap. Do not write that down.'], [V, 'Good first day! Go and clock out in the Break Room.']]), Out,
 ], [
-  Fix('bonnie', 'Bonnie is playing music nobody asked for. Repair him on the Show Stage', null, "Smooth! Hey… this tune in my head. Did YOU put it there?"),
-  Fix('chica', "Chica is singing the wrong song. Repair her on the Show Stage", null, "Oh! What was I singing? …Well, never mind. LET'S EAT!"),
-  Fix('foxy', 'Foxy is steering his show the wrong way. Repair him at Pirate\'s Island', null, "Me compass was pointin' to a place that closed years ago, lad. Strange, that."),
+  Fix('bonnie', 'Bonnie is playing music nobody asked for. Repair him on the Show Stage', null),
+  Guard(2),
   Use('diag', 'Compare the records on the computer in Parts and Service', [70.4, 16.4], 'Compare the records', (n) => say([[O, "These numbers don't match. This arm was replaced four times, but the memory part is… old. Really old."], [O, "There's a file here that isn't about repairs."]], () => { readDoc('c1'); closeCb = n })),
   Use('deny', 'Open the full Reclaim file on the Security Office computer', [66, 4.7], 'Open: RECLAIM INITIATIVE', (n) => { sfx('bad'); const c = modal('<h2>RECLAIM INITIATIVE</h2><p class="paper">ACCESS DENIED.<br>User: O. WILLIAMS<br>Last opened by: ██████ ███████, 03:12 this morning.</p><div class="row"><button id="q">Close the file</button></div>'); closeCb = n; on(c, '#q', close) }), Out,
 ], [
-  Fix('bb', 'Balloon Boy is in the Dining Area with a broken panel. Repair him', [11, 47], "Hahaha! My face is the right way up! You found me!"),
-  Fix('polly', "Polly's replies are mixed up. Repair her at Pirate's Island", null, "Much better. Now, who said 'he is not on the list'? It wasn't me. I only repeated it."),
-  Use('al1', "ALERT: a stranger is at Pirate's Island! Search there", [19, 33], 'Search the island', (n) => { sfx('alert'); say([[O, 'Nobody here. Just treasure and a very suspicious palm tree.']], n) }),
-  Use('al2', 'ALERT: the stranger moved to Comedy Corner! Search there', [64.4, 42.6], 'Search the theatre', (n) => { sfx('alert'); say([[O, 'Empty. But the seats are warm.']], n) }),
+  Cheer(6), Guard(2),
+  Use('al1', "ALERT: a stranger is at Pirate's Island! Search there", [19, 33], 'Search the island', (n) => { sfx('alert'); say([[O, 'Nobody here. Just a scrap of burnt lantern paper.']], n) }),
+  Use('al2', 'ALERT: the stranger moved to Comedy Corner! Search there', [64.4, 42.6], 'Search the theatre', (n) => { sfx('alert'); say([[O, 'Empty. But one seat is warm, and it smells like candle smoke.']], n) }),
   Use('al3', 'ALERT: the stranger moved to the Kitchen! Search there', [24, 62.4], 'Search the kitchen', (n) => { sfx('alert'); say([[O, 'Nobody. The alarm is chasing somebody only IT can see.'], [O, 'The Records Archive might know if this has happened before. It is off the backstage corridor.']], n) }),
   { ...Use('archive', 'Reach the Records Archive. A ShockSuit is on patrol: stay behind it!', [10.4, 7], 'Search old alarms', (n) => say([[O, 'The same alarm rang for months before we even opened!'], [O, 'And the suits are checking faces against a much older list.']], () => { readDoc('c3'); closeCb = n })), enter: () => suitOn([[24, 5], [24, 21]]) },
   Sup('ask', 'Ask your supervisor about the old list', [[O, 'Why does a security suit need a thirty-year-old staff list?'], [V, '…Where did you hear that?'], [V, 'Go home, Oliver. Smile on the way out.']]), Out,
 ], [
-  Fix('marionette', "The music box is out of time. Repair Marionette at Prize Corner", null, 'The photograph in the archive, Oliver. You should look again.'),
-  Fix('fredbear', 'Fredbear is performing yesterday\'s show. Repair him at Comedy Corner', null, 'Order is restored! Though I do feel we are one performer short. How odd.'),
+  Fix('marionette', "The music box is out of time. Repair Marionette at Prize Corner", null),
+  Guard(3),
   Use('photo', 'Look again at the photograph in the Records Archive', [21, 10.6], 'Look at the photograph', (n) => say([[O, 'Nine characters. And behind them… rabbit ears. But Bonnie and Springbonnie are both at the front.'], [O, "There's a key taped to the back. It says: SERVICE LIFT."]], () => { readDoc('p1'); closeCb = n })),
   Do('down', 'Take the Service Lift, off the backstage corridor, to the basement', [15.4, 15], () => isBase(lastRoom)),
   Use('power', 'Turn on the backup generator', [105.5, 9], 'Start the generator', (n) => play('Backup generator', 'Copy the order the switches light up.', REPAIR.freddy[2], () => { power = 1; sfx('clank'); closeCb = n; close() })),
@@ -123,8 +122,7 @@ const STEPS = [null, [
   Do('files', () => `Collect the hidden files (${['c4', 'c5'].filter((d) => S.docs.includes(d)).length}/2)`, () => { const d = ['c4', 'c5'].find((q) => !S.docs.includes(q)); return d ? DOCS[d][3] : null }, () => S.docs.includes('c4') && S.docs.includes('c5')),
   Do('up', "He's awake. He only moves when you are NOT looking! Get back to the lift", [89.4, 20], () => lastRoom && !isBase(lastRoom), () => { scorch.on = true; scorch.x = 119; scorch.z = 23; scorch.wake = T + 5; sfx('clank'); say([[O, "That platform was… he turned his head."], [O, "Don't look away. Don't look away."]]) }), Out,
 ], [
-  Fix('springbonnie', 'Springbonnie keeps stopping in the middle of jokes. Repair him at Comedy Corner', null, "Oh, thank goodness. Something backstage was laughing at my jokes. BEFORE I told them."),
-  Fix('freddy', 'Freddy is singing to empty seats. Repair him on the Show Stage', null, 'Thank you, Oliver. The others are frightened. Whatever is below us is waking up. Please help us.'),
+  Cheer(8), Guard(3),
   Do('down', 'Take the Service Lift down and get the systems working', [15.4, 15], () => isBase(lastRoom)),
   { ...Use('s1', 'Restart the generator (1 of 3). The ShockSuit is patrolling the tunnel', [105.5, 9], 'Restart the generator', (n) => play('Generator', 'Copy the order the switches light up.', REPAIR.freddy[2], () => { power = 1; closeCb = n; close() })), enter: () => { suitOn([[97, 33], [97, 9]]); scorch.on = true; scorch.wake = T + 5; scorch.x = 119; scorch.z = 23 } },
   Use('s2', 'Restart FazNet in the Network Room (2 of 3)', [111.6, 16.5], 'Restart FazNet', (n) => play('FazNet', 'Match the signal waves.', REPAIR.bonnie[2], () => { closeCb = n; close() })),
@@ -147,8 +145,8 @@ function nextStep() { if (S.step < STEPS[S.day].length - 1) { S.step++; enterSte
 function suitOn(route) { Object.assign(suit, { on: true, route, ri: 0, path: null, x: route[0][0], z: route[0][1] }) }
 function reset() { dlg = null; $('#say').style.display = 'none'; scan = 0; stun = 0; dead = 0; hunt = null; camView = null; suit.on = scorch.on = false; scorch.x = 119; scorch.z = 23; for (const id in A) { const a = A[id]; [a.x, a.z, a.yaw] = HOME[id]; a.path = null; a.wait = 3 + Math.random() * 14 } $('#end').classList.remove('on'); $('#tab').classList.remove('on') }
 function startDay(fromStep) {
-  reset(); audioOn(); met = new Set(); camsSeen = new Set(); ev = {}; P.pitch = 0; kids.reset(); glim.reset(); empty = 0
-  if (!fromStep) { S.step = 0; S.clock = 360; S.cond = 0; P.x = 40; P.z = 55.8; P.yaw = 0 } else { [P.x, P.z, P.yaw] = S.pos || [40, 55.8, 0]; if (S.day === 1 && step().id === 'meet') met = new Set() } P.y = heightAt(P.x, P.z); lastRoom = roomAt(P.x, P.z)
+  reset(); audioOn(); camsSeen = new Set(); ev = {}; P.pitch = 0; kids.reset(); glim.reset(); empty = 0
+  if (!fromStep) { S.step = 0; S.clock = 360; S.cond = 0; P.x = 40; P.z = 55.8; P.yaw = 0 } else { S.step = Math.min(S.step, STEPS[S.day].length - 1); [P.x, P.z, P.yaw] = S.pos || [40, 55.8, 0] } P.y = heightAt(P.x, P.z); lastRoom = roomAt(P.x, P.z)
   $('#modal').classList.remove('on'); setMode('modal')
   $('#end').innerHTML = `<h2>${DAYS[S.day].n}</h2><p>${DAYS[S.day].t}</p><p>${clockText()}</p>`; $('#end').classList.add('on'); sfx('good')
   setTimeout(() => { $('#end').classList.remove('on'); setMode('play'); grab(); enterStep(); if (!fromStep) MSGS[S.day].forEach((m, i) => setTimeout(() => mode !== 'menu' && toast(`Message from ${m[0]}: ${m[1]}`), 4500 + i * 5000)); if (S.day === 1 && !fromStep) toast(touch ? 'Left circle: walk. Drag: look around. Use button: do things.' : 'WASD: walk. Shift: run. Mouse: look. E: use. T: tablet. P: pause.') }, 2300)
@@ -156,13 +154,13 @@ function startDay(fromStep) {
 function endDay() {
   S.clock = 720; music('last'); setMode('modal'); unlock()
   const note = ['', 'UNREGISTERED PERFORMANCE DETECTED.', 'FILE REQUEST LOGGED. WE KNOW YOU LOOKED.', 'IDENTIFICATION ERROR: EMPLOYEE NOT FOUND. WHO IS OLIVER?', 'BASEMENT: 1 UNIT MISSING FROM PLATFORM.'][S.day]
-  $('#end').innerHTML = `<h2>12:00 PM</h2><p>${DAYS[S.day].n} is over. Files found: ${S.docs.length} of ${Object.keys(DOCS).length}.</p><p>${kids.report()}</p><p>Your tablet buzzes.</p><p><b>${note}</b></p><button id="q">Go to ${DAYS[S.day + 1].n}</button>`; $('#end').classList.add('on'); sfx('alert')
-  S.day++; S.maxDay = Math.max(S.maxDay, S.day); S.step = 0; S.clock = 360; S.cond = 0; S.pos = null; save(); on($('#end'), '#q', () => startDay())
+  $('#end').innerHTML = `<h2>12:00 PM</h2><p>${DAYS[S.day].n} is over. Files found: ${S.docs.length} of ${Object.keys(DOCS).length}.</p><p>${kids.report()} Times you stopped Mister Glimmer: ${glim.stopped}.</p><p>Your tablet buzzes.</p><p><b>${note}</b></p><button id="q">Go to ${DAYS[S.day + 1].n}</button>`; $('#end').classList.add('on'); sfx('alert')
+  S.guard += kids.saved + glim.stopped; S.day++; S.maxDay = Math.max(S.maxDay, S.day); S.step = 0; S.clock = 360; S.cond = 0; S.pos = null; save(); on($('#end'), '#q', () => startDay())
 }
 const must = ['c1', 'c3', 'c4', 'c5', 'p1']
 function choose() {
-  const opt = S.docs.filter((d) => !must.includes(d)).length, fr = Object.values(S.friend).reduce((a, b) => a + b, 0), an = S.docs.filter((d) => d[0] === 'a').length, rec = Object.keys(DOCS).filter((d) => DOCS[d][5]), hr = rec.filter((d) => S.docs.includes(d)).length
-  const L = [['usual', 'Send my report the official way', true, ''], ['perfect', 'Delete everything. I saw nothing', opt <= 3, `Only for guards who hardly looked: 3 extra files or fewer. You have ${opt}.`], ['whistle', 'Send all the evidence to the outside world', S.docs.length >= 12, `Needs 12 files. You have ${S.docs.length}.`], ['last', 'Save the memories of the animatronics', fr >= 20 && an >= 3, `Needs 20 friendship chats (you have ${fr}) and 3 animatronic records (you have ${an}).`], ['secret', 'Open the last folder', hr === rec.length && !!S.minis.archive, `Needs every Reclaim file (${hr} of ${rec.length}) and the puzzle on the Archive computer (${S.minis.archive ? 'done' : 'not done'}).`]]
+  const opt = S.docs.filter((d) => !must.includes(d)).length, fr = S.guard + kids.saved + glim.stopped, an = S.docs.filter((d) => d[0] === 'a').length, rec = Object.keys(DOCS).filter((d) => DOCS[d][5]), hr = rec.filter((d) => S.docs.includes(d)).length
+  const L = [['usual', 'Send my report the official way', true, ''], ['perfect', 'Delete everything. I saw nothing', opt <= 3, `Only for guards who hardly looked: 3 extra files or fewer. You have ${opt}.`], ['whistle', 'Send all the evidence to the outside world', S.docs.length >= 12, `Needs 12 files. You have ${S.docs.length}.`], ['last', 'Save the memories of the animatronics', fr >= 10 && an >= 3, `Needs 10 kids protected (you have ${fr}) and 3 animatronic records (you have ${an}).`], ['secret', 'Open the last folder', hr === rec.length && !!S.minis.archive, `Needs every Reclaim file (${hr} of ${rec.length}) and the puzzle on the Archive computer (${S.minis.archive ? 'done' : 'not done'}).`]]
   const c = modal(`<h2>What will you do, Oliver?</h2>${L.map((o) => `<p><button data-e="${o[0]}" ${o[2] ? '' : 'disabled'}>${o[1]}</button>${o[2] ? '' : `<br>${o[3]}`}</p>`).join('')}<div class="row"><button class="alt" id="q">Not yet. Let me look around</button></div>`); on(c, '#q', close); on(c, '[data-e]', (b) => ending(b.dataset.e))
 }
 function ending(id) {
@@ -172,16 +170,16 @@ function ending(id) {
 
 // ---------- treasure hunt ----------
 const coinG = new THREE.CylinderGeometry(0.17, 0.17, 0.04, 20), coinM = new THREE.MeshStandardMaterial({ color: 0xffc62e, metalness: 0.8, roughness: 0.25, emissive: 0x8a5a00 }), HID = [[26.8, 41.2], [3, 41], [15.3, 41.2], [26.9, 24.9], [16, 25], [4.6, 27.4], [21.6, 39.6], [22.5, 28.2], [13.8, 29.2], [19.6, 37.3], [3, 38.8]]
-function startHunt() { hunt = { t: 0, n: 0, l: HID.toSorted(() => Math.random() - 0.5).slice(0, 5).map(([x, z]) => { const m = new THREE.Mesh(coinG, coinM); m.rotation.x = 1.57; m.position.set(x, heightAt(x, z) + 0.3, z); scene.add(m); return m }) }; say([['foxy', 'Five gold coins be hidden on me island! Find them all, matey!'], ['polly', 'Try the ceiling. …I might be lying.']]) }
+function startHunt() { hunt = { t: 0, n: 0, l: HID.toSorted(() => Math.random() - 0.5).slice(0, 5).map(([x, z]) => { const m = new THREE.Mesh(coinG, coinM); m.rotation.x = 1.57; m.position.set(x, heightAt(x, z) + 0.3, z); scene.add(m); return m }) }; toast("Five gold coins are hidden on Pirate's Island. Find them all!") }
 function updHunt(dt) {
   if (!hunt) return; hunt.t += dt; let d = 99; for (const m of hunt.l) { m.rotation.z += dt * 2; const q = Math.hypot(m.position.x - P.x, m.position.z - P.z); d = Math.min(d, q); if (q < 1.15) { scene.remove(m); hunt.l = hunt.l.filter((k) => k !== m); sfx('good'); toast(`Coin ${++hunt.n} of 5!`) } }
-  if (!hunt.l.length) { S.minis.treasure = 1; save(); say([['foxy', `All five in ${Math.round(hunt.t)} seconds! Ye have the nose of a pirate!`]]); hunt = null } else if ((hunt.h = (hunt.h || 7) - dt) < 0) { hunt.h = 9; toast('Polly: ' + (Math.random() < 0.25 ? 'Freezing cold! …Or am I lying?' : d < 4 ? 'Boiling hot!' : d < 8 ? 'Getting warm!' : 'Cold as a fish!')) }
+  if (!hunt.l.length) { S.minis.treasure = 1; save(); sfx('good'); toast(`All five coins in ${Math.round(hunt.t)} seconds!`); hunt = null } else if ((hunt.h = (hunt.h || 7) - dt) < 0) { hunt.h = 9; toast('Coin finder: ' + (d < 4 ? 'Boiling hot!' : d < 8 ? 'Getting warm!' : 'Cold.')) }
 }
 
 // ---------- things you can use ----------
 function things() {
   const L = [], s = step(); if (s.fn) { const a = spot(s); L.push({ x: a[0], z: a[1], r: 2.1, p: 2, t: s.label, f: () => s.fn(nextStep) }) }
-  for (const id of NINE) { const a = A[id]; if (isBase(lastRoom)) break; L.push(fixing === id ? { x: a.x, z: a.z, r: 2.7, p: 2, t: `Repair ${nameOf(id)}`, f: () => repair(id, () => { S.fixed.push(id); const l = step().line; a.wait = 6; say([[id, l]], nextStep) }) } : { x: a.x, z: a.z, r: 2.6, p: 0.5, t: `Talk to ${nameOf(id)}`, f: () => talk(id) }) }
+  for (const id of NINE) { const a = A[id]; if (isBase(lastRoom)) break; L.push(fixing === id ? { x: a.x, z: a.z, r: 2.7, p: 2, t: `Repair ${nameOf(id)}`, f: () => repair(id, () => { S.fixed.push(id); toast(`${nameOf(id)} is fixed, and the show goes on!`); nextStep() }) } : null) }
   if (!(s.sup)) L.push({ x: sup.x, z: sup.z, r: 2, p: 0.4, t: 'Talk to your supervisor', f: () => say([[V, pick(['Smile, Oliver!', 'If you see something, say nothing. I mean, say something. To me. Quietly.', 'Have a Faz-terrific day!'])]]) })
   L.push({ x: A.cupcake.x, z: A.cupcake.z, r: 1.7, p: 0.3, t: 'Pat Mr. Cupcake', f: () => { sfx('pop'); toast('Mr. Cupcake blinks at you. Twice.'); if (!S.met.includes('cupcake')) S.met.push('cupcake') } }, { x: A.bombi.x, z: A.bombi.z, r: 1.5, p: 0.3, t: 'Pat Bombi', f: () => { sfx('servo'); sfx('pop'); toast('Bombi wobbles happily and chirps.'); if (!S.met.includes('bombi')) S.met.push('bombi') } })
   for (const id in DOCS) { const d = DOCS[id]; if (d[3] && d[2] <= S.day && !S.docs.includes(id) && !(id === 'p1' && S.day === 4 && s.id === 'photo')) L.push({ x: d[3][0], z: d[3][1], r: 1.7, p: 1, t: `Read: ${d[1]}`, f: () => readDoc(id) }) }
@@ -190,7 +188,8 @@ function things() {
   for (const [x, z, t, id] of [[50.4, 15.4, 'Play: Band Practice', 'band'], [58.4, 26.4, 'Play: Balloon Bonanza', 'balloon'], [68.6, 28.3, 'Play: Music Box', 'musicbox'], [65.3, 50, 'Play: Comedy Challenge', 'comedy'], [72.7, 16.4, 'Play: Maintenance Challenge', 'maint']]) L.push({ x, z, r: 1.9, p: 0.7, t, f: () => mini(id) })
   if (!hunt) L.push({ x: 19.5, z: 36.3, r: 1.8, p: 0.7, t: 'Play: Treasure Hunt', f: () => mini('treasure') }); if (S.day >= 4) L.push({ x: 10.4, z: 6.4, r: 1.7, p: 0.8, t: "Solve: Scorchtrap's Archive", f: () => mini('archive') })
   if (!locks.lift) L.push({ x: 15.2, z: 15, r: 1.8, p: 1.1, t: 'Ride the lift down', f: () => ride(91, 20, -E) }); L.push({ x: 89.2, z: 20, r: 1.8, p: 1.1, t: 'Ride the lift up', f: () => ride(17, 15, -E) })
-  return L
+  if (!isBase(lastRoom) && glim.lock <= 0) L.push({ x: 40, z: 54.6, r: 2.6, p: 0.9, t: glim.lockWait > 0 ? `Door lock is recharging (${Math.ceil(glim.lockWait)})` : 'Lock the front doors for 40 seconds', f: () => { if (glim.lockWait > 0) return sfx('bad'); glim.lock = 40; glim.lockWait = 100; sfx('clank'); toast('Front doors locked! Mister Glimmer is stuck inside if he tries to leave.') } })
+  return L.filter(Boolean)
 }
 function ride(x, z, yaw) { sfx('door'); sfx('clank'); P.x = x; P.z = z; P.yaw = yaw; P.y = 0; scorch.on = scorch.on && isBase(roomAt(x, z)); $('#vig').style.opacity = 0; if (isBase(roomAt(x, z)) && S.day === 5) scorch.on = true }
 function doUse() { if (dlg) return nextLine(); if (mode === 'play' && use && !dead) use.f() }
@@ -258,7 +257,7 @@ function events() {
   if (d >= 2) once('box', 581, () => { toast('The Prize Corner music box is playing a melody that is not in its library…');[0, 3, 7, 6, 3, 1, 0].forEach((n, i) => setTimeout(() => sfx('note', 67 + n), i * 480)) })
   if (d >= 3) once('empty', 620, () => { empty = 26; toast('PERFORMANCE STATUS: ACTIVE. But who is on the Show Stage?', 1) })
   if (d >= 3) once('term', 500, () => toast('FazNet: Welcome back, ██████ ███████.')); if (d >= 4) once('door', 540, () => { sfx('door'); toast('A staff door opened. No staff nearby.'); doors[16].force = T + 6 })
-  if (d >= 2) once('bb', 460, () => toast('Balloon Boy unplugged a vending machine. "I wasn\'t doing anything!"'))
+  if (d >= 2) once('bb', 460, () => toast('Balloon Boy unplugged a vending machine and rolled away.'))
 }
 
 // ---------- tablet ----------
@@ -272,7 +271,7 @@ function tablet(app = 'FazVision') {
   if (app === 'FazVision') return showCam(0)
   if (app === 'FazTrack' || app === 'Map') { b.innerHTML = `<h2>${app}</h2><p>${app === 'Map' ? 'You are the red arrow. The gold diamond is your task.' : 'Live locations. (If a dot is wrong, please be wrong with it.)'}</p><canvas width="1000" height="820"></canvas>`; return drawMap() }
   if (app === 'FazCare') b.innerHTML = `<h2>FazCare</h2><table><tr><th>Unit</th><th>State</th><th>Health</th></tr>${NINE.map((i) => `<tr><td>${nameOf(i)}</td><td>${A[i].state}</td><td>${fixing === i ? '<b>NEEDS REPAIR</b>' : 'Good'}</td></tr>`).join('')}</table><p>To repair someone, find them and stand close.</p>`
-  if (app === 'Records') { b.innerHTML = `<h2>Records: ${S.docs.length} of ${Object.keys(DOCS).length}</h2>${Object.keys(DOCS).map((i) => S.docs.includes(i) ? `<p class="paper"><b>${esc(DOCS[i][1])}</b> (${KIND[DOCS[i][0]]})<br>${esc(DOCS[i][4])}</p>` : '').join('') || '<p>Nothing yet. Look for floating papers around the restaurant.</p>'}<p>Friendship chats: ${Object.values(S.friend).reduce((a, q) => a + q, 0)} of 45. Have one new chat with each animatronic every day.</p>` }
+  if (app === 'Records') { b.innerHTML = `<h2>Records: ${S.docs.length} of ${Object.keys(DOCS).length}</h2>${Object.keys(DOCS).map((i) => S.docs.includes(i) ? `<p class="paper"><b>${esc(DOCS[i][1])}</b> (${KIND[DOCS[i][0]]})<br>${esc(DOCS[i][4])}</p>` : '').join('') || '<p>Nothing yet. Look for floating papers around the restaurant.</p>'}<p>Kids protected: ${S.guard + kids.saved + glim.stopped} of 45. Have one new chat with each animatronic every day.</p>` }
   if (app === 'Messages') b.innerHTML = `<h2>Messages</h2>${MSGS[S.day].map((m) => `<p class="paper"><b>${m[0]}</b><br>${m[1]}</p>`).join('')}`
   if (app === 'Tasks') b.innerHTML = `<h2>${DAYS[S.day].n}</h2><p><b>${esc(DAYS[S.day].t)}</b></p><ul>${STEPS[S.day].slice(0, S.step + 1).map((s, i) => `<li>${i < S.step ? '<s>' : ''}${esc(label(s))}${i < S.step ? '</s>' : ''}</li>`).join('')}</ul><h3>Timetable</h3><table>${[['6:00', 'Clock in'], ['7:00', 'Restaurant opens'], ['8:00', 'Morning parties'], ['9:00', 'Animatronic performances'], ['10:00', 'Security inspection'], ['11:00', 'Final checks'], ['12:00', 'Shift ends']].map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`
 }
@@ -322,7 +321,7 @@ function view(rig) { if (viewer) scene.remove(viewer.rig.root); viewer = rig ? {
 const side = 'position:absolute;right:0;top:0;bottom:0;width:min(380px,56vw);border-radius:0;max-height:none'
 async function gallery(i) {
   const L = Object.keys(CAST), id = L[i], open = S.met.includes(id) || (id === 'scorchtrap' && S.docs.includes('c4')); view(open ? await getRig(id) : null); viewer ||= { rig: { root: new THREE.Group() } }; const d = CAST[id]
-  const c = modal(`<h2>${open ? d.name : '???'}</h2><p><b>${open ? d.role : 'Not met yet'}</b></p><p>${open ? d.trait : 'Find this character in the game to unlock their page.'}</p>${open && SIG[id] ? SIG[id].map((l) => `<p class="paper">${l}</p>`).join('') : ''}<div class="row"><button class="alt" id="p">Back one</button><button class="alt" id="n">Next</button><button id="q">Menu</button></div>`); c.style.cssText = side; $('#modal').style.background = 'none'; $('#menu').style.visibility = 'hidden'
+  const c = modal(`<h2>${open ? d.name : '???'}</h2><p><b>${open ? d.role : 'Not met yet'}</b></p><p>${open ? d.trait : 'Find this character in the game to unlock their page.'}</p><div class="row"><button class="alt" id="p">Back one</button><button class="alt" id="n">Next</button><button id="q">Menu</button></div>`); c.style.cssText = side; $('#modal').style.background = 'none'; $('#menu').style.visibility = 'hidden'
   on(c, '#p', () => gallery((i + L.length - 1) % L.length)); on(c, '#n', () => gallery((i + 1) % L.length)); on(c, '#q', leaveView)
 }
 function leaveView() { view(null); $('#modal').style.background = ''; $('#menu').style.visibility = ''; close() }
@@ -387,7 +386,7 @@ function lights(dt) {
 function tick(dt) {
   T += dt; const run = mode === 'play'
   if (run && !dead) {
-    updatePlayer(dt); if (!dlg) S.clock = Math.min(S.clock + dt * 0.62, step().id === 'out' || step().id === 'choose' ? 719 : 705); events(); updHunt(dt); if (!dlg) { kids.update(dt, { P, bb: A.bb, day: S.day, route: path, toast, sfx, hunted: glim.kid, busy: isBase(lastRoom) }); glim.update({ P, dt, day: S.day, clock: S.clock, route: path, move, toast, sfx, busy: isBase(lastRoom), kids }) } if (empty > 0) empty -= dt; const s = step(); if (s.check && !dlg && s.check()) { sfx('good'); nextStep() }
+    updatePlayer(dt); if (!dlg) S.clock = Math.min(S.clock + dt * 0.62, step().id === 'out' || step().id === 'choose' ? 719 : 705); events(); updHunt(dt); if (!dlg) { kids.update(dt, { P, bb: A.bb, day: S.day, route: path, toast, sfx, hunted: glim.kid, busy: isBase(lastRoom) }); glim.update({ P, dt, day: S.day, clock: S.clock, route: path, move, toast, sfx, busy: isBase(lastRoom), kids, guard: step().id === 'guard' }); for (const id of NINE) if (!S.met.includes(id) && near(A[id].x, A[id].z, 7) && !isBase(lastRoom)) S.met.push(id) } if (empty > 0) empty -= dt; const s = step(); if (s.check && !dlg && s.check()) { sfx('good'); nextStep() }
   }
   if (run || mode === 'menu' || mode === 'tab') { for (const id in A) brain(A[id], dt); if (mode !== 'menu') updSup(dt) }
   for (const id in A) drawA(A[id], dt); updSuit(dt); updScorch(dt); if (mode === 'menu') sup.rig.root.visible = false

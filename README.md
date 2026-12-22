@@ -56,7 +56,7 @@ Source lives in `src/eggshell/`; rebuild the file with `sh src/eggshell/build.sh
 
 `DayShift.html` is a first-person 3D mystery horror game, all in one file. Open it in any browser (keyboard and mouse, or touch).
 Created by Sebastian Bowles. Based on Five Nights at Freddy's by Scott Cawthon; this is a free, unofficial fan game.
-You are Oliver Williams, on the day shift (6 AM to 12 PM) at Freddy Fazbear's Pizza Land: five days, nine animatronics to repair, 24 hidden files, seven minigames and five endings.
+You are Oliver Williams, on the day shift (6 AM to 12 PM) at Freddy Fazbear's Pizza Land: five days of keeping 15 kids safe and entertained while Mister Glimmer tries to lure them away, 24 hidden files, seven minigames and five endings.
 
 - **Adding a model to try it:** Extras, Model Workshop, type the maker's name, pick a `.glb` file. It is kept in that browser and the maker is added to the credits.
 - Source lives in `src/day-shift/` (`story.js` has the words, `chars.js` the cast, `world.js` the building, `games.js` the puzzles); rebuild the file with `npm run build:ds`.
