@@ -5,6 +5,8 @@ import { $, S, load, save, newCampaign, audioOn, volumes, sfx, music, mood, spea
 import { buildWorld, ROOMS, roomAt, center, collide, heightAt, sees, path, locks, doors, live, isBase, H } from './world.js'
 import { CAST, NINE, buildRig, shockSuit, person, animate, modelRig, custom, storeModel, storedModels } from './chars.js'
 import { DAYS, SIG, TALK, DOCS, KIND, MSGS, CREDITS, ENDINGS } from './story.js'
+import { buildGlimmer, makeGlimmer } from './glimmer.js'
+import { makeKids } from './kids.js'
 import { REPAIR, MINI, stopGames } from './games.js'
 
 load()
@@ -26,8 +28,8 @@ addEventListener('resize', resize); resize()
 
 // ---------- cast on stage ----------
 const E = Math.PI / 2, HOME = { freddy: [40, 8.4, 0], bonnie: [35.8, 8.8, 0], chica: [44.2, 8.8, 0], foxy: [12.6, 31.4, E], polly: [12.6, 35.2, E], marionette: [71, 27, 0], bb: [62, 32.5, Math.PI], fredbear: [68.6, 43.2, -E], springbonnie: [68.6, 46.8, -E], cupcake: [46, 9.2, 0], bombi: [13.4, 36.6, E] }
-const SOCIAL = { freddy: [[40, 13.4], [40, 28], [35, 13]], bonnie: [[23.8, 13], [35, 17], [31, 25.4]], chica: [[15, 59], [8.5, 51.8], [15, 47]], foxy: [[20, 33], [23.8, 13], [23, 34]], polly: [[21, 31.6], [27, 33], [16, 34]], marionette: [[64.5, 29], [55, 27], [49, 29]], bb: [[45, 27], [15, 47], [55, 41], [60, 28]], fredbear: [[65, 45], [55, 42]], springbonnie: [[63.8, 38], [55, 45], [49, 43]] }
-const GROUP = { freddy: 0, bonnie: 0, chica: 0, foxy: 1, polly: 1, marionette: 2, bb: 2, fredbear: 3, springbonnie: 3 }
+// Only Balloon Boy walks around. He goes from one group of children to the next.
+const ROUNDS = [[45, 27], [15, 47], [55, 41], [60, 28], [23, 34], [36, 18]]
 const A = {}
 for (const id in HOME) { const r = buildRig(id); scene.add(r.root); A[id] = { id, rig: r, x: HOME[id][0], z: HOME[id][1], y: 0, yaw: HOME[id][2], path: null, wait: 4 + Math.random() * 14, state: 'Idle' }; A[id].y = heightAt(A[id].x, A[id].z) }
 const mk = (rig, x, z) => { scene.add(rig.root); return { rig, x, z, y: 0, yaw: 0, path: null, on: false, re: 0 } }
@@ -35,12 +37,13 @@ const scorch = mk(buildRig('scorchtrap'), 119, 23), suit = mk(shockSuit(), 24, 5
 scorch.rig.fix = 1
 const sup = mk(person({ top: 0x35506f, skin: 0xd9a070, hair: 0x3a2414, leg: 0x22242c, tie: 1 }), 40, 52)
 const crowd = [[4.6, 45.8, 2], [7.2, 44.1, 5], [11.3, 46.2, 1], [16.4, 46.1, 0], [10.2, 50.6, 3], [21.6, 48.3, 0], [34, 33.6, 1], [46.3, 33.4, 5], [36.8, 39, 2.5], [31.7, 16.3, 3.1], [38.4, 14.8, 3.1], [44.4, 16, 3.1], [57.6, 41.6, 1.57], [60.2, 46.5, 1.57], [57.6, 48.1, 1.57], [60, 27, 3.1], [63.6, 27, 3.1], [18.6, 32, -1.57], [18.8, 35.4, -1.57], [43, 47, 3], [48.8, 38, 1], [54.6, 21.4 + 10, 1.57]].map(([x, z, yaw], i) => { const kid = i % 3 !== 1, r = person({ s: kid ? 0.68 + (i % 4) * 0.03 : 1, top: SW[i % 7], skin: SK[i % 5], hair: HR[(i * 3) % 5], leg: [0x2a3a6a, 0x5a4a3a, 0x3a3a44][i % 3], long: i % 2, party: i < 6 && kid ? SW[(i + 2) % 7] : 0 }); r.root.position.set(x, heightAt(x, z), z); r.root.rotation.y = yaw; scene.add(r.root); return { rig: r, i, x, z } })
+const kids = makeKids(crowd), glim = makeGlimmer(buildGlimmer()); scene.add(glim.rig.root)
 function setRig(id, rig) { const a = id === 'scorchtrap' ? scorch : A[id]; scene.remove(a.rig.root); a.rig = rig; scene.add(rig.root) }
 storedModels().then(async (m) => { for (const id in m) try { custom[id] = m[id]; setRig(id, await modelRig(id, m[id].buf)) } catch { delete custom[id] } })
 
 // ---------- game state ----------
 const P = { x: 40, z: 55.6, yaw: 0, pitch: 0, y: 0, bob: 0 }, K = {}, inp = { x: 0, y: 0 }
-let mode = 'menu', T = 0, camView = null, dlg = null, use = null, fixing = null, met = new Set(), camsSeen = new Set(), hunt = null, ev = {}, invest = null, scan = 0, stun = 0, dead = 0, power = 0, viewer = null, tabApp = null, lastRoom = '', touch = matchMedia('(pointer:coarse)').matches, empty = 0, oldCam = 0
+let mode = 'menu', T = 0, camView = null, dlg = null, use = null, fixing = null, met = new Set(), camsSeen = new Set(), hunt = null, ev = {}, scan = 0, stun = 0, dead = 0, power = 0, viewer = null, tabApp = null, lastRoom = '', touch = matchMedia('(pointer:coarse)').matches, empty = 0, oldCam = 0
 if (touch) body.classList.add('touch')
 const setMode = (m) => { mode = m; body.classList.toggle('playing', m === 'play' || m === 'modal'); body.classList.toggle('menu', m === 'menu') }
 const near = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r
@@ -98,8 +101,8 @@ const STEPS = [null, [
   Sup('report', 'Tell your supervisor about FazTrack', [[O, 'FazTrack showed Balloon Boy in the kitchen, but the kitchen was empty.'], [V, 'Ha! Computers. It probably needs a nap. Do not write that down.'], [V, 'Good first day! Go and clock out in the Break Room.']]), Out,
 ], [
   Fix('bonnie', 'Bonnie is playing music nobody asked for. Repair him on the Show Stage', null, "Smooth! Hey… this tune in my head. Did YOU put it there?"),
-  Fix('chica', "Chica went to the Kitchen, but it isn't her turn. Repair her", [15, 59], "Oh! How did I get in the kitchen? …Well, since we're here. LET'S EAT!"),
-  Fix('foxy', 'Foxy sailed into the Main Lobby by mistake. Repair him', [40, 41], "Me compass was pointin' to a place that closed years ago, lad. Strange, that."),
+  Fix('chica', "Chica is singing the wrong song. Repair her on the Show Stage", null, "Oh! What was I singing? …Well, never mind. LET'S EAT!"),
+  Fix('foxy', 'Foxy is steering his show the wrong way. Repair him at Pirate\'s Island', null, "Me compass was pointin' to a place that closed years ago, lad. Strange, that."),
   Use('diag', 'Compare the records on the computer in Parts and Service', [70.4, 16.4], 'Compare the records', (n) => say([[O, "These numbers don't match. This arm was replaced four times, but the memory part is… old. Really old."], [O, "There's a file here that isn't about repairs."]], () => { readDoc('c1'); closeCb = n })),
   Use('deny', 'Open the full Reclaim file on the Security Office computer', [66, 4.7], 'Open: RECLAIM INITIATIVE', (n) => { sfx('bad'); const c = modal('<h2>RECLAIM INITIATIVE</h2><p class="paper">ACCESS DENIED.<br>User: O. WILLIAMS<br>Last opened by: ██████ ███████, 03:12 this morning.</p><div class="row"><button id="q">Close the file</button></div>'); closeCb = n; on(c, '#q', close) }), Out,
 ], [
@@ -120,8 +123,8 @@ const STEPS = [null, [
   Do('files', () => `Collect the hidden files (${['c4', 'c5'].filter((d) => S.docs.includes(d)).length}/2)`, () => { const d = ['c4', 'c5'].find((q) => !S.docs.includes(q)); return d ? DOCS[d][3] : null }, () => S.docs.includes('c4') && S.docs.includes('c5')),
   Do('up', "He's awake. He only moves when you are NOT looking! Get back to the lift", [89.4, 20], () => lastRoom && !isBase(lastRoom), () => { scorch.on = true; scorch.x = 119; scorch.z = 23; scorch.wake = T + 5; sfx('clank'); say([[O, "That platform was… he turned his head."], [O, "Don't look away. Don't look away."]]) }), Out,
 ], [
-  Fix('springbonnie', 'Springbonnie is lost Backstage. Repair him', [24, 15], "Oh, thank goodness. Something back here was laughing at my jokes. BEFORE I told them."),
-  Fix('freddy', 'Freddy is in the Lobby, giving a show to nobody. Repair him', [40, 29], 'Thank you, Oliver. The others are frightened. Whatever is below us is waking up. Please help us.'),
+  Fix('springbonnie', 'Springbonnie keeps stopping in the middle of jokes. Repair him at Comedy Corner', null, "Oh, thank goodness. Something backstage was laughing at my jokes. BEFORE I told them."),
+  Fix('freddy', 'Freddy is singing to empty seats. Repair him on the Show Stage', null, 'Thank you, Oliver. The others are frightened. Whatever is below us is waking up. Please help us.'),
   Do('down', 'Take the Service Lift down and get the systems working', [15.4, 15], () => isBase(lastRoom)),
   { ...Use('s1', 'Restart the generator (1 of 3). The ShockSuit is patrolling the tunnel', [105.5, 9], 'Restart the generator', (n) => play('Generator', 'Copy the order the switches light up.', REPAIR.freddy[2], () => { power = 1; closeCb = n; close() })), enter: () => { suitOn([[97, 33], [97, 9]]); scorch.on = true; scorch.wake = T + 5; scorch.x = 119; scorch.z = 23 } },
   Use('s2', 'Restart FazNet in the Network Room (2 of 3)', [111.6, 16.5], 'Restart FazNet', (n) => play('FazNet', 'Match the signal waves.', REPAIR.bonnie[2], () => { closeCb = n; close() })),
@@ -144,7 +147,7 @@ function nextStep() { if (S.step < STEPS[S.day].length - 1) { S.step++; enterSte
 function suitOn(route) { Object.assign(suit, { on: true, route, ri: 0, path: null, x: route[0][0], z: route[0][1] }) }
 function reset() { dlg = null; $('#say').style.display = 'none'; scan = 0; stun = 0; dead = 0; hunt = null; camView = null; suit.on = scorch.on = false; scorch.x = 119; scorch.z = 23; for (const id in A) { const a = A[id]; [a.x, a.z, a.yaw] = HOME[id]; a.path = null; a.wait = 3 + Math.random() * 14 } $('#end').classList.remove('on'); $('#tab').classList.remove('on') }
 function startDay(fromStep) {
-  reset(); audioOn(); met = new Set(); camsSeen = new Set(); ev = {}; P.pitch = 0; invest = null; empty = 0
+  reset(); audioOn(); met = new Set(); camsSeen = new Set(); ev = {}; P.pitch = 0; kids.reset(); glim.reset(); empty = 0
   if (!fromStep) { S.step = 0; S.clock = 360; S.cond = 0; P.x = 40; P.z = 55.8; P.yaw = 0 } else { [P.x, P.z, P.yaw] = S.pos || [40, 55.8, 0]; if (S.day === 1 && step().id === 'meet') met = new Set() } P.y = heightAt(P.x, P.z); lastRoom = roomAt(P.x, P.z)
   $('#modal').classList.remove('on'); setMode('modal')
   $('#end').innerHTML = `<h2>${DAYS[S.day].n}</h2><p>${DAYS[S.day].t}</p><p>${clockText()}</p>`; $('#end').classList.add('on'); sfx('good')
@@ -153,7 +156,7 @@ function startDay(fromStep) {
 function endDay() {
   S.clock = 720; music('last'); setMode('modal'); unlock()
   const note = ['', 'UNREGISTERED PERFORMANCE DETECTED.', 'FILE REQUEST LOGGED. WE KNOW YOU LOOKED.', 'IDENTIFICATION ERROR: EMPLOYEE NOT FOUND. WHO IS OLIVER?', 'BASEMENT: 1 UNIT MISSING FROM PLATFORM.'][S.day]
-  $('#end').innerHTML = `<h2>12:00 PM</h2><p>${DAYS[S.day].n} is over. Files found: ${S.docs.length} of ${Object.keys(DOCS).length}.</p><p>Your tablet buzzes.</p><p><b>${note}</b></p><button id="q">Go to ${DAYS[S.day + 1].n}</button>`; $('#end').classList.add('on'); sfx('alert')
+  $('#end').innerHTML = `<h2>12:00 PM</h2><p>${DAYS[S.day].n} is over. Files found: ${S.docs.length} of ${Object.keys(DOCS).length}.</p><p>${kids.report()}</p><p>Your tablet buzzes.</p><p><b>${note}</b></p><button id="q">Go to ${DAYS[S.day + 1].n}</button>`; $('#end').classList.add('on'); sfx('alert')
   S.day++; S.maxDay = Math.max(S.maxDay, S.day); S.step = 0; S.clock = 360; S.cond = 0; S.pos = null; save(); on($('#end'), '#q', () => startDay())
 }
 const must = ['c1', 'c3', 'c4', 'c5', 'p1']
@@ -182,6 +185,7 @@ function things() {
   if (!(s.sup)) L.push({ x: sup.x, z: sup.z, r: 2, p: 0.4, t: 'Talk to your supervisor', f: () => say([[V, pick(['Smile, Oliver!', 'If you see something, say nothing. I mean, say something. To me. Quietly.', 'Have a Faz-terrific day!'])]]) })
   L.push({ x: A.cupcake.x, z: A.cupcake.z, r: 1.7, p: 0.3, t: 'Pat Mr. Cupcake', f: () => { sfx('pop'); toast('Mr. Cupcake blinks at you. Twice.'); if (!S.met.includes('cupcake')) S.met.push('cupcake') } }, { x: A.bombi.x, z: A.bombi.z, r: 1.5, p: 0.3, t: 'Pat Bombi', f: () => { sfx('servo'); sfx('pop'); toast('Bombi wobbles happily and chirps.'); if (!S.met.includes('bombi')) S.met.push('bombi') } })
   for (const id in DOCS) { const d = DOCS[id]; if (d[3] && d[2] <= S.day && !S.docs.includes(id) && !(id === 'p1' && S.day === 4 && s.id === 'photo')) L.push({ x: d[3][0], z: d[3][1], r: 1.7, p: 1, t: `Read: ${d[1]}`, f: () => readDoc(id) }) }
+  if (!isBase(lastRoom)) L.push(...kids.things(P, T, { toast, sfx }), ...glim.things({ toast, sfx }))
   if (S.cond) L.push({ x: 20.5, z: 53.3, r: 2, p: 1.2, t: 'Eat a slice of pizza (feel better)', f: () => { S.cond = 0; sfx('good'); toast('Delicious! You feel much better.') } }, { x: 71, z: 9.6, r: 1.6, p: 1.2, t: 'Get a snack (feel better)', f: () => { S.cond = 0; sfx('good'); toast('Crunchy! You feel better.') } })
   for (const [x, z, t, id] of [[50.4, 15.4, 'Play: Band Practice', 'band'], [58.4, 26.4, 'Play: Balloon Bonanza', 'balloon'], [68.6, 28.3, 'Play: Music Box', 'musicbox'], [65.3, 50, 'Play: Comedy Challenge', 'comedy'], [72.7, 16.4, 'Play: Maintenance Challenge', 'maint']]) L.push({ x, z, r: 1.9, p: 0.7, t, f: () => mini(id) })
   if (!hunt) L.push({ x: 19.5, z: 36.3, r: 1.8, p: 0.7, t: 'Play: Treasure Hunt', f: () => mini('treasure') }); if (S.day >= 4) L.push({ x: 10.4, z: 6.4, r: 1.7, p: 0.8, t: "Solve: Scorchtrap's Archive", f: () => mini('archive') })
@@ -192,7 +196,6 @@ function ride(x, z, yaw) { sfx('door'); sfx('clank'); P.x = x; P.z = z; P.yaw = 
 function doUse() { if (dlg) return nextLine(); if (mode === 'play' && use && !dead) use.f() }
 
 // ---------- robots' brains ----------
-const seg = () => S.clock < 420 ? -1 : Math.floor((S.clock % 60) / 15)
 function move(a, sp, dt) {
   if (!a.path?.length) { a.path = null; a.mv = 0; return true } const [x, z] = a.path[0], dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz), st = sp * dt
   if (d <= st + 0.05) { a.x = x; a.z = z; a.path.shift(); return !a.path.length } a.x += dx / d * st; a.z += dz / d * st; a.mv = clamp(sp / 1.4, 0, 1.3); turn(a, Math.atan2(dx, dz), dt); return false
@@ -204,14 +207,11 @@ function brain(a, dt) {
   const talking = dlg && dlg.who === id
   if (fixing === id) { a.state = 'Malfunction'; if (a.path) move(a, 1.4, dt); else a.mv = 0; return }
   if (talking || (T < (a.wave || 0))) { a.mv = 0; a.state = 'Social'; turn(a, Math.atan2(P.x - a.x, P.z - a.z), dt); return }
-  const show = seg() === GROUP[id] || (mode === 'menu' && GROUP[id] === 0), atHome = Math.hypot(a.x - h[0], a.z - h[1]) < 0.3
-  if (show && !invest) { if (atHome) { a.path = null; a.mv = 0; a.state = 'Performance'; turn(a, h[2], dt); return } if (!a.path || a.goal !== 'home') { a.path = path(a.x, a.z, h[0], h[1]) || [[h[0], h[1]]]; a.goal = 'home' } }
-  if (invest && a.goal !== 'inv' && !a.inv && Math.hypot(a.x - invest[0], a.z - invest[1]) < 26 && ['freddy', 'polly', 'marionette', 'foxy'].includes(id)) { a.inv = 1; a.goal = 'inv'; a.path = path(a.x, a.z, invest[0] + (GROUP[id] - 1), invest[1] + 1) }
-  if (a.path) { a.state = a.goal === 'inv' ? 'Investigation' : 'Social'; if (move(a, id === 'bb' ? 1.9 : 1.35, dt)) { a.path = null; a.wait = 6 + Math.random() * 10 } return }
-  a.mv = 0; a.state = atHome ? 'Idle' : a.goal === 'inv' ? 'Investigation' : 'Social'; if (atHome) turn(a, h[2], dt); if (near(a.x, a.z, 4) && !atHome) turn(a, Math.atan2(P.x - a.x, P.z - a.z), dt)
-  if (mode === 'menu' || (a.wait -= dt) > 0) return; if (invest) return
-  a.inv = 0; let g; if (id === 'bb' && Math.random() < 0.4 && !isBase(lastRoom) && lastRoom && !['archive', 'lift', 'back'].includes(lastRoom)) { g = [P.x + (Math.random() - 0.5), P.z + 1]; if (Math.random() < 0.5) toast('Balloon Boy is following you. Hahaha!') } else if (atHome || (S.day === 5 && Math.random() < 0.7)) g = pick(SOCIAL[id]); else g = [h[0], h[1]]
-  a.goal = 'go'; a.path = roomAt(...g) ? path(a.x, a.z, ...g) : null; a.wait = 9 + Math.random() * 16
+  if (id !== 'bb') { [a.x, a.z] = h; a.path = null; a.mv = 0; a.state = S.clock >= 420 || mode === 'menu' ? 'Performance' : 'Idle'; turn(a, h[2], dt); return }
+  if (a.path) { a.state = 'Social'; if (move(a, 1.9, dt)) { a.path = null; a.wait = 8 + Math.random() * 6 } return }
+  a.mv = 0; a.state = S.clock >= 420 || mode === 'menu' ? 'Performance' : 'Idle'; if (near(a.x, a.z, 4)) turn(a, Math.atan2(P.x - a.x, P.z - a.z), dt)
+  if (mode === 'menu' || (a.wait -= dt) > 0) return
+  const bored = kids.here().filter((k) => !k.st).sort((x, y) => x.fun - y.fun)[0], g = bored ? [bored.x + 1, bored.z + 1] : pick(ROUNDS); a.path = roomAt(...g) ? path(a.x, a.z, ...g) : null; if (!a.path) a.path = path(a.x, a.z, ...pick(ROUNDS)); a.wait = 4
 }
 function place(a, dt, ry) { if (a.id !== 'cupcake') a.y = lerp(a.y, heightAt(a.x, a.z), 1 - Math.exp(-dt * 10)); a.rig.root.position.set(a.x, a.y, a.z); a.rig.root.rotation.y = ry ?? a.yaw }
 function drawA(a, dt) {
@@ -255,7 +255,7 @@ function caught(rig, why) {
 // ---------- odd things that happen ----------
 function events() {
   const c = S.clock, d = S.day, once = (k, at, f) => { if (!ev[k] && c >= at && c < at + 40 && !isBase(lastRoom) && !dlg) { ev[k] = 1; f() } }
-  if (d >= 2) once('box', 581, () => { toast('The Prize Corner music box is playing a melody that is not in its library…'); invest = [64, 30]; setTimeout(() => { invest = null }, 15000);[0, 3, 7, 6, 3, 1, 0].forEach((n, i) => setTimeout(() => sfx('note', 67 + n), i * 480)) })
+  if (d >= 2) once('box', 581, () => { toast('The Prize Corner music box is playing a melody that is not in its library…');[0, 3, 7, 6, 3, 1, 0].forEach((n, i) => setTimeout(() => sfx('note', 67 + n), i * 480)) })
   if (d >= 3) once('empty', 620, () => { empty = 26; toast('PERFORMANCE STATUS: ACTIVE. But who is on the Show Stage?', 1) })
   if (d >= 3) once('term', 500, () => toast('FazNet: Welcome back, ██████ ███████.')); if (d >= 4) once('door', 540, () => { sfx('door'); toast('A staff door opened. No staff nearby.'); doors[16].force = T + 6 })
   if (d >= 2) once('bb', 460, () => toast('Balloon Boy unplugged a vending machine. "I wasn\'t doing anything!"'))
@@ -285,7 +285,7 @@ function drawMap() {
   const c = $('#tb canvas'); if (!c) return; const g = c.getContext('2d'), k = 13, ox = 8, oy = 0; g.fillStyle = '#16245e'; g.fillRect(0, 0, 1000, 820); g.textAlign = 'center'
   for (const id in ROOMS) { const [n, x, z, w, h, , wl] = ROOMS[id]; if (isBase(id)) continue; g.fillStyle = wl[1]; g.fillRect(ox + x * 2 * k, oy + z * 2 * k * 0.93, w * 2 * k - 3, h * 2 * k * 0.93 - 3); g.fillStyle = '#111'; g.font = `800 ${w < 5 ? 12 : 19}px Nunito,sans-serif`; g.save(); g.translate(ox + (x + w / 2) * 2 * k, oy + (z + h / 2) * 2 * k * 0.93); if (w < 3) g.rotate(-E); g.fillText(n, 0, h < 4 ? -14 : -34); g.restore() }
   const pt = (x, z) => [ox + x * k, oy + z * k * 0.93]
-  if (tabApp === 'FazTrack') for (const id of NINE) { let { x, z } = A[id]; if (id === 'bb' && S.day === 1 && S.step === idx(1, 'ghost')) { x = 15; z = 59 } if (S.day === 5 && Math.sin(T * 1.7 + GROUP[id] * 2 + id.length) > 0.3) { x += Math.sin(id.length * 9 + Math.floor(T)) * 22; z += Math.cos(id.length * 5 + Math.floor(T)) * 14; x = clamp(x, 4, 70); z = clamp(z, 4, 60) } const [X, Y] = pt(x, z); g.fillStyle = '#' + (CAST[id].c || (id === 'bb' ? 0xe23b3b : 0x222222)).toString(16).padStart(6, '0'); g.beginPath(); g.arc(X, Y, 11, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.font = '800 15px Nunito,sans-serif'; g.lineWidth = 4; g.strokeStyle = '#fff'; const nm = nameOf(id).split(' ')[0]; g.strokeText(nm, X, Y + 27); g.fillStyle = '#111'; g.fillText(nm, X, Y + 27) }
+  if (tabApp === 'FazTrack') for (const id of NINE) { let { x, z } = A[id]; if (id === 'bb' && S.day === 1 && S.step === idx(1, 'ghost')) { x = 15; z = 59 } if (S.day === 5 && Math.sin(T * 1.7 + NINE.indexOf(id) + id.length) > 0.3) { x += Math.sin(id.length * 9 + Math.floor(T)) * 22; z += Math.cos(id.length * 5 + Math.floor(T)) * 14; x = clamp(x, 4, 70); z = clamp(z, 4, 60) } const [X, Y] = pt(x, z); g.fillStyle = '#' + (CAST[id].c || (id === 'bb' ? 0xe23b3b : 0x222222)).toString(16).padStart(6, '0'); g.beginPath(); g.arc(X, Y, 11, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.font = '800 15px Nunito,sans-serif'; g.lineWidth = 4; g.strokeStyle = '#fff'; const nm = nameOf(id).split(' ')[0]; g.strokeText(nm, X, Y + 27); g.fillStyle = '#111'; g.fillText(nm, X, Y + 27) }
   if (tabApp === 'FazTrack' && S.day >= 3 && Math.sin(T * 0.8) > 0.85) { const [X, Y] = pt(19, 15); g.fillStyle = '#5d5f2b'; g.beginPath(); g.arc(X, Y, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText('??', X, Y + 26) }
   const s = spot(step()); if (s && s[0] < 80) { const [X, Y] = pt(...s); g.save(); g.translate(X, Y); g.rotate(0.785); g.fillStyle = '#ffd400'; g.strokeStyle = '#111'; g.lineWidth = 3; g.fillRect(-9, -9, 18, 18); g.strokeRect(-9, -9, 18, 18); g.restore() }
   const [X, Y] = pt(P.x, P.z); g.save(); g.translate(X, Y); g.rotate(-P.yaw); g.fillStyle = '#e00'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 11); g.lineTo(0, 5); g.lineTo(-11, 11); g.closePath(); g.fill(); g.stroke(); g.restore()
@@ -293,9 +293,18 @@ function drawMap() {
 
 // ---------- menus ----------
 const clockText = () => { const h = Math.floor(S.clock / 60), m = Math.floor(S.clock % 60); return `${h}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+let opened = location.hash.startsWith('#test')
+function openMenu() { opened = true; audioOn(); sfx('good'); $('#menu').classList.add('open'); $('#menu .list button').focus() }
+// Title screen keys: anything opens the menu, then arrows choose
+addEventListener('keydown', (e) => {
+  if (mode !== 'menu' || $('#modal').classList.contains('on') || viewer) return
+  if (!opened) { e.preventDefault(); return openMenu() }
+  const L = [...document.querySelectorAll('#menu .list button')], d = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[e.key]; if (d) { e.preventDefault(); L.at((L.indexOf(document.activeElement) + d + L.length) % L.length).focus(); sfx('click') }
+})
 function menu() {
   reset(); view(null); unlock(); setMode('menu'); music('welcome'); mood.wrong = 0; $('#modal').classList.remove('on'); cv.className = ''
-  $('#menu').innerHTML = `<h1>Five Nights at Freddy's</h1><div class="big-t">DAY<br>SHIFT</div><p>Created by Sebastian Bowles. A free, unofficial fan game.</p><div class="list"><button id="n">New Game</button>${S.started ? `<button class="sun" id="c">Continue: ${DAYS[S.day].n}</button>` : ''}<button class="alt" id="x">Extras</button><button class="alt" id="g">Character Gallery</button><button class="alt" id="s">Settings</button></div>`
+  $('#menu').innerHTML = `<div class="sign"><div class="big-t">${[...'DAY SHIFT'].map((c, i) => c === ' ' ? '<br>' : `<span style="--i:${i}">${c}</span>`).join('')}</div><p class="tag">Keep the kids safe. Keep the show going.</p></div><button class="start" id="go">${touch ? 'Tap to start' : 'Press any key to start'}</button><div class="list">${S.started ? `<button class="sun" id="c">Continue<small>${DAYS[S.day].n}, ${clockText()}</small></button>` : ''}<button id="n">New Game</button><button class="alt" id="x">Extras</button><button class="alt" id="g">Character Gallery</button><button class="alt" id="s">Settings</button></div><p class="by">Created by Sebastian Bowles. A free, unofficial fan game. Files ${S.docs.length}/${Object.keys(DOCS).length}, endings ${S.endings.length}/5</p>`
+  $('#menu').classList.toggle('open', opened); $('#menu').onclick = () => { if (!opened) openMenu() }
   const m = $('#menu'); on(m, '#n', () => { audioOn(); const go = () => { $('#modal').classList.remove('on'); newCampaign(); startDay() }; if (!S.started) return go(); const c = modal('<h2>Start again?</h2><p>This begins a new week. Endings and minigames you have found stay unlocked.</p><div class="row"><button id="y">Start a new week</button><button class="alt" id="q">Go back</button></div>'); on(c, '#y', go); on(c, '#q', close) })
   on(m, '#c', () => { audioOn(); startDay(S.step > 0) }); on(m, '#x', () => { audioOn(); extras() }); on(m, '#g', () => gallery(0)); on(m, '#s', settings)
 }
@@ -343,19 +352,25 @@ $('#bu').onclick = doUse; $('#bt').onclick = () => !dlg && mode === 'play' && ta
 
 // ---------- floating papers ----------
 const papers = {}; { const g = new THREE.BoxGeometry(0.24, 0.32, 0.012), m = new THREE.MeshBasicMaterial({ color: 0xfff7cf }); for (const id in DOCS) if (DOCS[id][3]) { const p = new THREE.Mesh(g, m); scene.add(p); papers[id] = p } }
-const camRoom = () => camView ? camView[1] : mode === 'menu' ? 'show' : lastRoom
+const camRoom = () => camView ? camView[1] : mode === 'menu' ? 'hall' : lastRoom
 
 // ---------- every frame ----------
 const hc = new THREE.Color(); let bright = 1, hudT = 0, slow = 0
 function updatePlayer(dt) {
   let f = (K.f ? 1 : 0) - (K.b ? 1 : 0) - inp.y, s = (K.r ? 1 : 0) - (K.l ? 1 : 0) + inp.x; const l = Math.hypot(f, s); if (dlg || dead) f = s = 0; else if (l > 1) { f /= l; s /= l }
   const run = K.run || l > 0.93 && touch, v = run ? 5.6 : 3.2, sn = Math.sin(P.yaw), cs = Math.cos(P.yaw); const mvd = Math.min(1, Math.hypot(f, s)); P.x += (-sn * f + cs * s) * v * dt; P.z += (-cs * f - sn * s) * v * dt; collide(P, 0.34)
-  for (const id of NINE) { const a = A[id], dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.01) { P.x += dx / d * (0.75 - d); P.z += dz / d * (0.75 - d) } } for (const c of crowd) if (c.rig.root.visible) { const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz); if (d < 0.55 && d > 0.01) { P.x += dx / d * (0.55 - d); P.z += dz / d * (0.55 - d) } } collide(P, 0.34)
+  for (const id of NINE) { const a = A[id], dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.01) { P.x += dx / d * (0.75 - d); P.z += dz / d * (0.75 - d) } } for (const c of crowd) if (c.rig.root.visible && !c.st) { const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz); if (d < 0.55 && d > 0.01) { P.x += dx / d * (0.55 - d); P.z += dz / d * (0.55 - d) } } collide(P, 0.34)
   P.y = lerp(P.y, heightAt(P.x, P.z), 1 - Math.exp(-dt * 12)); const pb = P.bob; P.bob += mvd * v * dt * 1.9; if (Math.floor(P.bob / Math.PI) !== Math.floor(pb / Math.PI)) sfx('step')
   const r = roomAt(P.x, P.z); if (r && r !== lastRoom) { lastRoom = r; if (r === 'hidden' || r === 'archive') toast(ROOMS[r][0]) }
 }
+// Title screen: a dim corridor. Every time the lights flicker, Mister Glimmer is closer.
+const titleBeat = () => { const u = (T % 24) / 6; return { n: Math.floor(u), dark: u % 1 > 0.94 || u % 1 < 0.03 } }
+function drawGlim(dt) {
+  const g = glim, r = g.rig.root, title = mode === 'menu' && !viewer, b = titleBeat(); r.visible = title ? !b.dark : g.on && !viewer && !isBase(camRoom()); if (!r.visible) return
+  if (title) { r.position.set(56, 0, [5, 9.5, 13.5, 16.6][b.n]); r.rotation.y = 0 } else { g.y = lerp(g.y, heightAt(g.x, g.z), 1 - Math.exp(-dt * 10)); r.position.set(g.x, g.y, g.z); r.rotation.y = g.yaw } g.rig.animate(T, !title && g.mv)
+}
 function hud(dt) {
-  if ((hudT -= dt) > 0) return; hudT = 0.1; $('#clock').innerHTML = `${clockText()}<small>${DAYS[S.day].n}, ${ROOMS[lastRoom]?.[0] || ''}</small>`; $('#task').innerHTML = `<b>Task</b> ${esc(label(step()))}`; const c = $('#cond'); c.className = 'c' + Math.min(S.cond, 2); c.textContent = ['Normal', 'Warning', 'Critical'][Math.min(S.cond, 2)]
+  if ((hudT -= dt) > 0) return; hudT = 0.1; $('#clock').innerHTML = `${clockText()}<small>${DAYS[S.day].n}, ${ROOMS[lastRoom]?.[0] || ''}</small>`; $('#task').innerHTML = `<b>Task</b> ${esc(label(step()))}`; const c = $('#cond'); c.className = 'c' + Math.min(S.cond, 2); c.textContent = ['Normal', 'Warning', 'Critical'][Math.min(S.cond, 2)]; const kt = isBase(lastRoom) ? '' : kids.text() + glim.text(); $('#kids').innerHTML = kt; $('#kids').style.display = kt ? 'block' : 'none'
   use = null; if (mode === 'play' && !dlg && !dead) { let b = -1; for (const t of things()) { const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d > t.r) continue; const f = (dx * -Math.sin(P.yaw) + dz * -Math.cos(P.yaw)) / (d || 1); if (f < 0.35 && d > 0.8) continue; const q = f * 1.5 + t.p - d * 0.35 + 3; if (q > b) { b = q; use = t } } } const p = $('#prompt'); p.style.display = use ? 'block' : 'none'; if (use) p.textContent = (touch ? 'Use: ' : 'E: ') + use.t
 }
 function marker() {
@@ -364,23 +379,23 @@ function marker() {
   if (back) { x = tmp.x < 0 ? 40 : innerWidth - 40; y = innerHeight * 0.5 } else { tmp.applyMatrix4(cam.projectionMatrix); x = clamp((tmp.x + 1) / 2 * innerWidth, 40, innerWidth - 40); y = clamp((1 - tmp.y) / 2 * innerHeight, 150, innerHeight - 120) } m.style.display = 'block'; m.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; m.lastElementChild.textContent = Math.round(d) + ' m'
 }
 function lights(dt) {
-  const r = camRoom() || 'lobby', b = isBase(r), wr = mood.wrong; let k = ROOMS[r][9] * (b && power ? 2 : 1); if (viewer) k = 1.1; if (!b && S.day >= 4 && !viewer && mode !== 'menu' && Math.sin(T * 0.7) > 0.93) k *= Math.random() < 0.3 ? 0.35 : 0.85; if (empty > 0 && r === 'show') k *= 0.45
-  bright = lerp(bright, k, 1 - Math.exp(-dt * (b ? 3 : 7))); hc.set(viewer ? 0xffffff : ROOMS[r][8]); hemi.color.lerp(hc, 0.06); hemi.intensity = bright * 1.25; hemi.groundColor.set(b ? 0x1a1c18 : 0xb08a70); sun.intensity = b ? 0 : bright * 1.75; scene.environmentIntensity = bright * 0.4; torch.intensity = b && !camView ? 26 : 0; scene.background.set(viewer ? 0x2f62d9 : 0x0a0d18); R.toneMappingExposure = 1 - wr * 0.12
+  const r = camRoom() || 'lobby', b = isBase(r), wr = mood.wrong; let k = ROOMS[r][9] * (b && power ? 2 : 1); if (viewer) k = 1.1; else if (mode === 'menu') k = titleBeat().dark ? 0.03 : 0.3; if (!b && S.day >= 4 && !viewer && mode !== 'menu' && Math.sin(T * 0.7) > 0.93) k *= Math.random() < 0.3 ? 0.35 : 0.85; if (empty > 0 && r === 'show') k *= 0.45
+  bright = lerp(bright, k, 1 - Math.exp(-dt * (mode === 'menu' ? 30 : b ? 3 : 7))); hc.set(viewer ? 0xffffff : ROOMS[r][8]); hemi.color.lerp(hc, 0.06); hemi.intensity = bright * 1.25; hemi.groundColor.set(b ? 0x1a1c18 : 0xb08a70); sun.intensity = b ? 0 : bright * 1.75; scene.environmentIntensity = bright * 0.4; torch.intensity = b && !camView ? 26 : 0; scene.background.set(viewer ? 0x2f62d9 : 0x0a0d18); R.toneMappingExposure = mode === 'menu' && !viewer ? 0.42 : 1 - wr * 0.12
   zones.up.visible = !b && !viewer; zones.down.visible = b && !viewer; sun.position.set(cam.position.x + 5, cam.position.y + 14, cam.position.z + 7); sun.target.position.copy(cam.position)
   const near_ = Object.keys(ROOMS).filter((q) => isBase(q) === b).map((q) => [q, center(q)]).sort((x, y) => Math.hypot(x[1][0] - cam.position.x, x[1][1] - cam.position.z) - Math.hypot(y[1][0] - cam.position.x, y[1][1] - cam.position.z)); lamps.forEach((l, i) => { const [q, c] = near_[i]; l.position.set(c[0], H - 0.7, c[1]); l.color.set(ROOMS[q][8]); l.intensity = viewer ? 0 : b ? (q === 'hidden' ? 9 : 5) * (power ? 1.8 : 1) * (0.9 + Math.sin(T * 9 + i) * 0.06) : 16 * bright })
 }
 function tick(dt) {
   T += dt; const run = mode === 'play'
   if (run && !dead) {
-    updatePlayer(dt); if (!dlg) S.clock = Math.min(S.clock + dt * 0.62, step().id === 'out' || step().id === 'choose' ? 719 : 705); events(); updHunt(dt); if (empty > 0) empty -= dt; const s = step(); if (s.check && !dlg && s.check()) { sfx('good'); nextStep() }
+    updatePlayer(dt); if (!dlg) S.clock = Math.min(S.clock + dt * 0.62, step().id === 'out' || step().id === 'choose' ? 719 : 705); events(); updHunt(dt); if (!dlg) { kids.update(dt, { P, bb: A.bb, day: S.day, route: path, toast, sfx, hunted: glim.kid, busy: isBase(lastRoom) }); glim.update({ P, dt, day: S.day, clock: S.clock, route: path, move, toast, sfx, busy: isBase(lastRoom), kids }) } if (empty > 0) empty -= dt; const s = step(); if (s.check && !dlg && s.check()) { sfx('good'); nextStep() }
   }
   if (run || mode === 'menu' || mode === 'tab') { for (const id in A) brain(A[id], dt); if (mode !== 'menu') updSup(dt) }
   for (const id in A) drawA(A[id], dt); updSuit(dt); updScorch(dt); if (mode === 'menu') sup.rig.root.visible = false
-  const open = S.clock >= 420 && !viewer && !isBase(camRoom()) && mode !== 'menu'; for (const c of crowd) { const v = c.rig.root.visible = open && (S.clock > 480 || c.i % 2) && (S.clock < 690 || c.i % 3 === 0) && !(S.day === 5 && S.clock > 600 && c.i % 4); if (v && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 30) { const happy = c.i % 3 === 0; c.rig.root.position.y = heightAt(c.x, c.z) + (happy ? Math.abs(Math.sin(T * 4 + c.i)) * 0.06 : 0); c.rig.armL.rotation.x = happy ? -2.6 + Math.sin(T * 8 + c.i) * 0.3 : -0.3 + Math.sin(T * 1.5 + c.i) * 0.15; c.rig.armR.rotation.x = happy ? -2.6 - Math.sin(T * 8 + c.i) * 0.3 : -0.2 } }
-  for (const f of live) f(T, dt)
-  for (const d of doors) if (d.m) { const o = !(d.lock && locks[d.lock]) && (Math.hypot(d.x - P.x, d.z - P.z) < 2.6 || T < (d.force || 0) || NINE.some((i) => Math.hypot(d.x - A[i].x, d.z - A[i].z) < 1.9) || (suit.on && Math.hypot(d.x - suit.x, d.z - suit.z) < 1.9)) ? 1 : 0; if (o && d.t < 0.02 && d.want !== 1 && near(d.x, d.z, 9)) sfx('door'); d.want = o; d.t = lerp(d.t, o, 1 - Math.exp(-dt * 8)); d.m.position.y = d.t * 2.72; d.m.visible = d.t < 0.97; d.lm.color.setHex(d.lock && locks[d.lock] ? 0xff3030 : 0x35ff8a) }
+  const open = S.clock >= 420 && !viewer && !isBase(camRoom()) && mode !== 'menu'; for (const c of crowd) { const v = c.rig.root.visible = open && (S.clock > 480 || c.i % 2) && (S.clock < 690 || c.i % 3 === 0) && !(S.day === 5 && S.clock > 600 && c.i % 4); if (v && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 30) { const happy = !c.mv && (c.name ? c.fun > 70 || T < (c.hop || 0) : c.i % 3 === 0), w = c.mv ? Math.sin(T * 11) * 0.6 : 0; c.rig.root.position.x = c.x; c.rig.root.position.z = c.z; if (c.name) c.rig.root.rotation.y = c.yaw; c.rig.legL.rotation.x = w; c.rig.legR.rotation.x = -w; c.rig.root.position.y = heightAt(c.x, c.z) + (happy ? Math.abs(Math.sin(T * 4 + c.i)) * 0.06 : 0); c.rig.armL.rotation.x = happy ? -2.6 + Math.sin(T * 8 + c.i) * 0.3 : -0.3 + Math.sin(T * 1.5 + c.i) * 0.15; c.rig.armR.rotation.x = happy ? -2.6 - Math.sin(T * 8 + c.i) * 0.3 : -0.2 } }
+  drawGlim(dt); for (const f of live) f(T, dt)
+  for (const d of doors) if (d.m) { const o = !(d.lock && locks[d.lock]) && (Math.hypot(d.x - P.x, d.z - P.z) < 2.6 || T < (d.force || 0) || Math.hypot(d.x - A.bb.x, d.z - A.bb.z) < 1.9 || kids.kids.some((k) => k.st && Math.hypot(d.x - k.x, d.z - k.z) < 1.6) || (suit.on && Math.hypot(d.x - suit.x, d.z - suit.z) < 1.9)) ? 1 : 0; if (o && d.t < 0.02 && d.want !== 1 && near(d.x, d.z, 9)) sfx('door'); d.want = o; d.t = lerp(d.t, o, 1 - Math.exp(-dt * 8)); d.m.position.y = d.t * 2.72; d.m.visible = d.t < 0.97; d.lm.color.setHex(d.lock && locks[d.lock] ? 0xff3030 : 0x35ff8a) }
   for (const id in papers) { const d = DOCS[id], p = papers[id], v = p.visible = mode !== 'menu' && !viewer && d[2] <= S.day && !S.docs.includes(id) && isBase(roomAt(...d[3])) === isBase(camRoom()); if (v) { p.position.set(d[3][0], 1.25 + Math.sin(T * 2 + d[3][0]) * 0.06, d[3][1]); p.rotation.y = T } }
-  if (viewer) { const h = CAST_H(); cam.position.set(h * 0.32, -60 + h * 0.56, h * 1.35); cam.rotation.set(-0.06, 0.02, 0); viewer.rig.root.rotation.y = 0.1 + Math.sin(T * 0.5) * 0.9; animate(viewer.rig, T, dt, { mode: Math.sin(T * 0.4) > 0.3 ? 'perform' : '' }) } else if (camView) { cam.position.set(...camView[2]); cam.lookAt(...camView[3]); cam.rotation.y += Math.sin(T * 0.4) * 0.12 } else if (mode === 'menu') { const w = cam.aspect > 1; cam.position.set((w ? 37.6 : 40) + Math.sin(T * 0.2) * 0.8, 2.1, w ? 15.4 : 18); cam.rotation.set(-0.02, Math.sin(T * 0.2) * 0.03, 0) } else { cam.position.set(P.x, P.y + 1.66 + Math.sin(P.bob * 2) * 0.022, P.z); cam.rotation.set(P.pitch, P.yaw, dead ? Math.sin(T * 60) * 0.03 : 0) }
+  if (viewer) { const h = CAST_H(); cam.position.set(h * 0.32, -60 + h * 0.56, h * 1.35); cam.rotation.set(-0.06, 0.02, 0); viewer.rig.root.rotation.y = 0.1 + Math.sin(T * 0.5) * 0.9; animate(viewer.rig, T, dt, { mode: Math.sin(T * 0.4) > 0.3 ? 'perform' : '' }) } else if (camView) { cam.position.set(...camView[2]); cam.lookAt(...camView[3]); cam.rotation.y += Math.sin(T * 0.4) * 0.12 } else if (mode === 'menu') { const w = cam.aspect > 1; cam.position.set(56 + Math.sin(T * 0.3) * 0.12, 1.65, 21.4); cam.rotation.set(0.02, w ? 0.36 : 0, 0) } else { cam.position.set(P.x, P.y + 1.66 + Math.sin(P.bob * 2) * 0.022, P.z); cam.rotation.set(P.pitch, P.yaw, dead ? Math.sin(T * 60) * 0.03 : 0) }
   cam.updateMatrixWorld(); lights(dt); if (mode !== 'menu') { hud(dt); marker() } if (mode === 'tab' && (tabApp === 'FazTrack' || tabApp === 'Map')) drawMap()
   const r = camRoom(); if (mode === 'play' || mode === 'tab') { mood.wrong = isBase(r) ? 0 : clamp((S.day - 1) * 0.12 + (S.clock > 600 ? 0.12 : 0) + (S.day === 5 ? 0.25 : 0), 0, 0.95); music(isBase(r) ? (scorch.on ? 'wrong' : 'reclaim') : empty > 0 ? 'showtime' : r === 'lobby' && S.day === 5 ? 'closing' : { show: 'showtime', pirate: 'pirate', prize: 'prize', comedy: 'comedy', parts: 'maint', office: 'corp', break: 'corp', hall: 'corp', archive: 'reclaim', back: 'wrong', lift: 'wrong' }[r] || 'newday') }
 }
@@ -389,4 +404,4 @@ let last = performance.now()
 function frame(n) { requestAnimationFrame(frame); const raw = (n - last) / 1000, dt = Math.min(raw, 0.05); last = n; tick(dt); if (location.hash !== '#test-fast') R.render(scene, cam); if (document.visibilityState === 'visible' && mode === 'play' && raw < 0.5) { slow = lerp(slow, raw, 0.02); if (slow > 0.045 && S.set.quality > 0 && T > 8) { S.set.quality -= 0.5; slow = 0; resize(); toast('Picture quality lowered so the game runs smoothly.') } } }
 music('welcome'); menu(); requestAnimationFrame(frame)
 addEventListener('pointerdown', audioOn, { once: true }); addEventListener('keydown', audioOn, { once: true })
-if (location.hash.startsWith('#test')) window.DS = { get use() { return use }, get dead() { return dead }, get room() { return lastRoom }, doUse, menu, gallery, workshop, credits, tablet, mini, S, P, A, STEPS, step, tick, nextStep, startDay, things, scorch, suit, get mode() { return mode }, get dlg() { return dlg }, nextLine, close, path, roomAt, heightAt, locks, NINE, DOCS, HOME, SOCIAL, spot, caught, ending, render: () => R.render(scene, cam) }
+if (location.hash.startsWith('#test')) window.DS = { kids, glim, get use() { return use }, get dead() { return dead }, get room() { return lastRoom }, doUse, menu, gallery, workshop, credits, tablet, mini, S, P, A, STEPS, step, tick, nextStep, startDay, things, scorch, suit, get mode() { return mode }, get dlg() { return dlg }, nextLine, close, path, roomAt, heightAt, locks, NINE, DOCS, HOME, spot, caught, ending, render: () => R.render(scene, cam) }
