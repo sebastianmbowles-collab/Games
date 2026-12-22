@@ -31,7 +31,7 @@ export const DOCS = {
 }
 export const MSGS = [null,
   [['Supervisor', 'Welcome to the Faz-family, Oliver! Smile! It is in your contract.'], ['HR', 'Your liability agreement has been filed. In a very deep drawer.']],
-  [['Supervisor', 'Bonnie needs FazCare today. And somebody saw a man with a lantern near the children. Stay close to them.'], ['Kitchen', 'Who keeps moving Mr. Cupcake?? He was in the FRIDGE.']],
+  [['Supervisor', 'Bonnie needs FazCare today. And children keep wandering off. Stay close to them.'], ['Kitchen', 'Who keeps moving Mr. Cupcake?? He was in the FRIDGE.']],
   [['FazNet', 'ShockSuit Network update installed. Known problems: some.'], ['Supervisor', 'If an alarm rings, look calm. Customers can smell fear, and it puts them off pizza.']],
   [['Unknown', 'they moved the reports. go down.'], ['Supervisor', 'The basement is off limits. There is no basement.']],
   [['FazNet', 'W̵a̷rning: FazTrack found 10 units. FazTrack found 9 units. FazTrack found 1 unit.'], ['Supervisor', 'Last shift of the week! Please fix everything by noon.'], ['Unknown', 'he knows your name now']]]
@@ -42,7 +42,7 @@ export const CREDITS = (makers) => [
   ['h', 'Made with'], ['s', 'three.js'], ['s', 'This is a free fan game. It is not official, and it is not made or approved by Scott Cawthon or Steel Wool Studios.'], ['h', 'Thank you for playing!'], ['b', 'Have a Faz-terrific day!']]
 export const ENDINGS = {
   usual: ['ENDING 1', 'BUSINESS AS USUAL', ['You send your report through the official system.', 'Fazbear Entertainment thanks you for your work. The restaurant stays open.', 'EMPLOYEE REPORT RECEIVED.\nSTATUS: RESOLVED.', 'Far below, a monitor switches itself on.', 'RECLAIM INITIATIVE: ACTIVE.']],
-  whistle: ['ENDING 2', 'THE WHISTLEBLOWER', ['You send every document and recording to people outside the company.', 'Phones ring. Reporters arrive. Pizza Land closes for an investigation.', 'Nine animatronics stand together on the Show Stage, switched off.', 'Every child goes home safe. A burnt paper lantern lies by the front doors.', 'Its light is out for good.']],
+  whistle: ['ENDING 2', 'THE WHISTLEBLOWER', ['You send every document and recording to people outside the company.', 'Phones ring. Reporters arrive. Pizza Land closes for an investigation.', 'Nine animatronics stand together on the Show Stage, switched off.', 'Every child goes home safe. The lights go off, one by one.']],
   perfect: ['ENDING 3', 'THE PERFECT EMPLOYEE', ['You did every task. You asked no questions.', 'Your supervisor shakes your hand and gives you a very shiny award.', 'EMPLOYEE SUITABILITY: EXCELLENT.', 'RECOMMENDED FOR ADVANCED SECURITY PROGRAMME.', 'A visor lowers over your eyes.\nSHOCKSUIT IDENTIFICATION: WELCOME, OLIVER.']],
   last: ['ENDING 4', 'THE LAST PERFORMANCE', ['You know why they remember. So you make sure nobody can wipe it away.', 'You copy every memory and every personality to a safe place.', 'The restaurant closes. Nobody is taken apart. They are kept together, as a crew.', 'Every child is safe. You walk out into the sunshine.', 'You look back. Nine animatronics are waving.']],
   secret: ['SECRET ENDING', 'RECLAIMED', ['You open the complete archive. There is one folder left.', 'SCORCHTRAP.', 'UNIT STATUS: UNCONFIRMED.\nLOCATION: UNKNOWN.', 'The monitor goes black.', 'SOME THINGS NEVER STAY DECOMMISSIONED.']],

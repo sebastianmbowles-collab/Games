@@ -5,7 +5,6 @@ import { $, S, load, save, newCampaign, audioOn, volumes, sfx, music, mood, spea
 import { buildWorld, ROOMS, roomAt, center, collide, heightAt, sees, path, locks, doors, live, isBase, H } from './world.js'
 import { CAST, NINE, buildRig, shockSuit, person, animate, modelRig, custom, storeModel, storedModels } from './chars.js'
 import { DAYS, DOCS, KIND, MSGS, CREDITS, ENDINGS } from './story.js'
-import { buildGlimmer, makeGlimmer } from './glimmer.js'
 import { makeKids } from './kids.js'
 import { REPAIR, MINI, stopGames } from './games.js'
 
@@ -37,7 +36,7 @@ const scorch = mk(buildRig('scorchtrap'), 119, 23), suit = mk(shockSuit(), 24, 5
 scorch.rig.fix = 1
 const sup = mk(person({ top: 0x35506f, skin: 0xd9a070, hair: 0x3a2414, leg: 0x22242c, tie: 1 }), 40, 52)
 const crowd = [[4.6, 45.8, 2], [7.2, 44.1, 5], [11.3, 46.2, 1], [16.4, 46.1, 0], [10.2, 50.6, 3], [21.6, 48.3, 0], [34, 33.6, 1], [46.3, 33.4, 5], [36.8, 39, 2.5], [31.7, 16.3, 3.1], [38.4, 14.8, 3.1], [44.4, 16, 3.1], [57.6, 41.6, 1.57], [60.2, 46.5, 1.57], [57.6, 48.1, 1.57], [60, 27, 3.1], [63.6, 27, 3.1], [18.6, 32, -1.57], [18.8, 35.4, -1.57], [43, 47, 3], [48.8, 38, 1], [54.6, 21.4 + 10, 1.57]].map(([x, z, yaw], i) => { const kid = i % 3 !== 1, r = person({ s: kid ? 0.68 + (i % 4) * 0.03 : 1, top: SW[i % 7], skin: SK[i % 5], hair: HR[(i * 3) % 5], leg: [0x2a3a6a, 0x5a4a3a, 0x3a3a44][i % 3], long: i % 2, party: i < 6 && kid ? SW[(i + 2) % 7] : 0 }); r.root.position.set(x, heightAt(x, z), z); r.root.rotation.y = yaw; scene.add(r.root); return { rig: r, i, x, z } })
-const kids = makeKids(crowd), glim = makeGlimmer(buildGlimmer()); scene.add(glim.rig.root)
+const kids = makeKids(crowd)
 function setRig(id, rig) { const a = id === 'scorchtrap' ? scorch : A[id]; scene.remove(a.rig.root); a.rig = rig; scene.add(rig.root) }
 storedModels().then(async (m) => { for (const id in m) try { custom[id] = m[id]; setRig(id, await modelRig(id, m[id].buf)) } catch { delete custom[id] } })
 
@@ -88,7 +87,7 @@ const Use = (id, t, at, label, fn) => ({ id, t, at, label, fn }), Do = (id, t, a
 // The main job: look after the children
 let base0 = 0
 const doorsOpen = () => { if (S.clock < 485) { S.clock = 485; toast('8:05 AM. The restaurant is full of children!') } }
-const Guard = (n) => ({ ...Do('guard', () => `Keep the kids safe! Blow out Mister Glimmer's light (${Math.min(n, glim.stopped - base0)}/${n})`, () => glim.on ? [glim.x, glim.z] : null, () => glim.stopped - base0 >= n, () => { doorsOpen(); base0 = glim.stopped; glim.next = Math.min(glim.next, 5) }), label: "Blow out Mister Glimmer's light!" })
+const Rescue = (n) => ({ ...Do('rescue', () => `Keep the kids safe! Bring back children who wander off (${Math.min(n, kids.saved - base0)}/${n})`, () => { const k = kids.away()[0]; return k ? k.st === 'follow' ? [k.hx, k.hz] : [k.x, k.z] : null }, () => kids.saved - base0 >= n, () => { doorsOpen(); base0 = kids.saved }) })
 const Cheer = (n) => ({ ...Do('cheer', () => `Cheer up bored kids so they stay near the show (${Math.min(n, kids.cheered - base0)}/${n})`, () => { const k = kids.here().filter((q) => !q.st).sort((a, b) => a.fun - b.fun)[0]; return k ? [k.x, k.z] : null }, () => kids.cheered - base0 >= n, () => { doorsOpen(); base0 = kids.cheered }), label: 'Start a cheer!' })
 const Sup = (id, t, lines) => ({ id, t, sup: 1, at: () => [sup.x, sup.z], label: 'Talk to your supervisor', fn: (n) => say(lines, n) })
 const Out = Use('out', 'Clock out at the machine in the Break Room', [58.8, 12.4], 'Clock out', () => endDay())
@@ -97,24 +96,24 @@ const STEPS = [null, [
   Use('sign', 'Sign your papers at the reception desk', [43.7, 51], 'Read the paperwork', (n) => { const c = modal('<h2>Employee liability agreement</h2><div class="paper"><p>1. I will arrive at 6 AM and leave at 12 PM.</p><p>2. I will smile.</p><p>3. If something happens to me, the Company will say it is very sorry, using a printed card.</p><p>4. I understand that the ShockSuits are perfectly safe, except when they are not.</p></div><div class="row"><button id="q">Sign: Oliver Williams</button></div>'); closeCb = n; on(c, '#q', close) }),
   Sup('hello', 'Say hello to your supervisor', [[V, 'Oliver! Welcome to Pizza Land. Everything here is new, clean and perfectly safe.'], [V, 'Your main job is the children. Keep them happy and keep them close to the shows.'], [V, 'Here is your access card and your employee tablet. It has cameras, a map and FazTrack, which always knows where the animatronics are.'], [O, 'Always?'], [V, '…Mostly always. Try the cameras!']]),
   Do('cams', () => `Open your tablet and look at 3 cameras in FazVision (${camsSeen.size}/3)`, null, () => camsSeen.size >= 3),
-  Cheer(5), Guard(1),
+  Cheer(5), Rescue(1),
   Use('ghost', 'FazTrack says Balloon Boy is in the Kitchen. Go and check', [15, 59], 'Look for Balloon Boy', (n) => say([[O, 'Balloon Boy? …Hello?'], [O, "FazTrack says he is standing right in front of me. There's nobody here."]], n)),
   Sup('report', 'Tell your supervisor about FazTrack', [[O, 'FazTrack showed Balloon Boy in the kitchen, but the kitchen was empty.'], [V, 'Ha! Computers. It probably needs a nap. Do not write that down.'], [V, 'Good first day! Go and clock out in the Break Room.']]), Out,
 ], [
   Fix('bonnie', 'Bonnie is playing music nobody asked for. Repair him on the Show Stage', null),
-  Guard(2),
+  Rescue(2),
   Use('diag', 'Compare the records on the computer in Parts and Service', [70.4, 16.4], 'Compare the records', (n) => say([[O, "These numbers don't match. This arm was replaced four times, but the memory part is… old. Really old."], [O, "There's a file here that isn't about repairs."]], () => { readDoc('c1'); closeCb = n })),
   Use('deny', 'Open the full Reclaim file on the Security Office computer', [66, 4.7], 'Open: RECLAIM INITIATIVE', (n) => { sfx('bad'); const c = modal('<h2>RECLAIM INITIATIVE</h2><p class="paper">ACCESS DENIED.<br>User: O. WILLIAMS<br>Last opened by: ██████ ███████, 03:12 this morning.</p><div class="row"><button id="q">Close the file</button></div>'); closeCb = n; on(c, '#q', close) }), Out,
 ], [
-  Cheer(6), Guard(2),
-  Use('al1', "ALERT: a stranger is at Pirate's Island! Search there", [19, 33], 'Search the island', (n) => { sfx('alert'); say([[O, 'Nobody here. Just a scrap of burnt lantern paper.']], n) }),
-  Use('al2', 'ALERT: the stranger moved to Comedy Corner! Search there', [64.4, 42.6], 'Search the theatre', (n) => { sfx('alert'); say([[O, 'Empty. But one seat is warm, and it smells like candle smoke.']], n) }),
+  Cheer(6), Rescue(2),
+  Use('al1', "ALERT: a stranger is at Pirate's Island! Search there", [19, 33], 'Search the island', (n) => { sfx('alert'); say([[O, 'Nobody here. Just treasure and a very suspicious palm tree.']], n) }),
+  Use('al2', 'ALERT: the stranger moved to Comedy Corner! Search there', [64.4, 42.6], 'Search the theatre', (n) => { sfx('alert'); say([[O, 'Empty. But one seat is warm.']], n) }),
   Use('al3', 'ALERT: the stranger moved to the Kitchen! Search there', [24, 62.4], 'Search the kitchen', (n) => { sfx('alert'); say([[O, 'Nobody. The alarm is chasing somebody only IT can see.'], [O, 'The Records Archive might know if this has happened before. It is off the backstage corridor.']], n) }),
   { ...Use('archive', 'Reach the Records Archive. A ShockSuit is on patrol: stay behind it!', [10.4, 7], 'Search old alarms', (n) => say([[O, 'The same alarm rang for months before we even opened!'], [O, 'And the suits are checking faces against a much older list.']], () => { readDoc('c3'); closeCb = n })), enter: () => suitOn([[24, 5], [24, 21]]) },
   Sup('ask', 'Ask your supervisor about the old list', [[O, 'Why does a security suit need a thirty-year-old staff list?'], [V, '…Where did you hear that?'], [V, 'Go home, Oliver. Smile on the way out.']]), Out,
 ], [
   Fix('marionette', "The music box is out of time. Repair Marionette at Prize Corner", null),
-  Guard(3),
+  Rescue(3),
   Use('photo', 'Look again at the photograph in the Records Archive', [21, 10.6], 'Look at the photograph', (n) => say([[O, 'Nine characters. And behind them… rabbit ears. But Bonnie and Springbonnie are both at the front.'], [O, "There's a key taped to the back. It says: SERVICE LIFT."]], () => { readDoc('p1'); closeCb = n })),
   Do('down', 'Take the Service Lift, off the backstage corridor, to the basement', [15.4, 15], () => isBase(lastRoom)),
   Use('power', 'Turn on the backup generator', [105.5, 9], 'Start the generator', (n) => play('Backup generator', 'Copy the order the switches light up.', REPAIR.freddy[2], () => { power = 1; sfx('clank'); closeCb = n; close() })),
@@ -122,7 +121,7 @@ const STEPS = [null, [
   Do('files', () => `Collect the hidden files (${['c4', 'c5'].filter((d) => S.docs.includes(d)).length}/2)`, () => { const d = ['c4', 'c5'].find((q) => !S.docs.includes(q)); return d ? DOCS[d][3] : null }, () => S.docs.includes('c4') && S.docs.includes('c5')),
   Do('up', "He's awake. He only moves when you are NOT looking! Get back to the lift", [89.4, 20], () => lastRoom && !isBase(lastRoom), () => { scorch.on = true; scorch.x = 119; scorch.z = 23; scorch.wake = T + 5; sfx('clank'); say([[O, "That platform was… he turned his head."], [O, "Don't look away. Don't look away."]]) }), Out,
 ], [
-  Cheer(8), Guard(3),
+  Cheer(8), Rescue(3),
   Do('down', 'Take the Service Lift down and get the systems working', [15.4, 15], () => isBase(lastRoom)),
   { ...Use('s1', 'Restart the generator (1 of 3). The ShockSuit is patrolling the tunnel', [105.5, 9], 'Restart the generator', (n) => play('Generator', 'Copy the order the switches light up.', REPAIR.freddy[2], () => { power = 1; closeCb = n; close() })), enter: () => { suitOn([[97, 33], [97, 9]]); scorch.on = true; scorch.wake = T + 5; scorch.x = 119; scorch.z = 23 } },
   Use('s2', 'Restart FazNet in the Network Room (2 of 3)', [111.6, 16.5], 'Restart FazNet', (n) => play('FazNet', 'Match the signal waves.', REPAIR.bonnie[2], () => { closeCb = n; close() })),
@@ -145,7 +144,7 @@ function nextStep() { if (S.step < STEPS[S.day].length - 1) { S.step++; enterSte
 function suitOn(route) { Object.assign(suit, { on: true, route, ri: 0, path: null, x: route[0][0], z: route[0][1] }) }
 function reset() { dlg = null; $('#say').style.display = 'none'; scan = 0; stun = 0; dead = 0; hunt = null; camView = null; suit.on = scorch.on = false; scorch.x = 119; scorch.z = 23; for (const id in A) { const a = A[id]; [a.x, a.z, a.yaw] = HOME[id]; a.path = null; a.wait = 3 + Math.random() * 14 } $('#end').classList.remove('on'); $('#tab').classList.remove('on') }
 function startDay(fromStep) {
-  reset(); audioOn(); camsSeen = new Set(); ev = {}; P.pitch = 0; kids.reset(); glim.reset(); empty = 0
+  reset(); audioOn(); camsSeen = new Set(); ev = {}; P.pitch = 0; kids.reset(); empty = 0
   if (!fromStep) { S.step = 0; S.clock = 360; S.cond = 0; P.x = 40; P.z = 55.8; P.yaw = 0 } else { S.step = Math.min(S.step, STEPS[S.day].length - 1); [P.x, P.z, P.yaw] = S.pos || [40, 55.8, 0] } P.y = heightAt(P.x, P.z); lastRoom = roomAt(P.x, P.z)
   $('#modal').classList.remove('on'); setMode('modal')
   $('#end').innerHTML = `<h2>${DAYS[S.day].n}</h2><p>${DAYS[S.day].t}</p><p>${clockText()}</p>`; $('#end').classList.add('on'); sfx('good')
@@ -154,12 +153,12 @@ function startDay(fromStep) {
 function endDay() {
   S.clock = 720; music('last'); setMode('modal'); unlock()
   const note = ['', 'UNREGISTERED PERFORMANCE DETECTED.', 'FILE REQUEST LOGGED. WE KNOW YOU LOOKED.', 'IDENTIFICATION ERROR: EMPLOYEE NOT FOUND. WHO IS OLIVER?', 'BASEMENT: 1 UNIT MISSING FROM PLATFORM.'][S.day]
-  $('#end').innerHTML = `<h2>12:00 PM</h2><p>${DAYS[S.day].n} is over. Files found: ${S.docs.length} of ${Object.keys(DOCS).length}.</p><p>${kids.report()} Times you stopped Mister Glimmer: ${glim.stopped}.</p><p>Your tablet buzzes.</p><p><b>${note}</b></p><button id="q">Go to ${DAYS[S.day + 1].n}</button>`; $('#end').classList.add('on'); sfx('alert')
-  S.guard += kids.saved + glim.stopped; S.day++; S.maxDay = Math.max(S.maxDay, S.day); S.step = 0; S.clock = 360; S.cond = 0; S.pos = null; save(); on($('#end'), '#q', () => startDay())
+  $('#end').innerHTML = `<h2>12:00 PM</h2><p>${DAYS[S.day].n} is over. Files found: ${S.docs.length} of ${Object.keys(DOCS).length}.</p><p>${kids.report()}</p><p>Your tablet buzzes.</p><p><b>${note}</b></p><button id="q">Go to ${DAYS[S.day + 1].n}</button>`; $('#end').classList.add('on'); sfx('alert')
+  S.guard += kids.saved; S.day++; S.maxDay = Math.max(S.maxDay, S.day); S.step = 0; S.clock = 360; S.cond = 0; S.pos = null; save(); on($('#end'), '#q', () => startDay())
 }
 const must = ['c1', 'c3', 'c4', 'c5', 'p1']
 function choose() {
-  const opt = S.docs.filter((d) => !must.includes(d)).length, fr = S.guard + kids.saved + glim.stopped, an = S.docs.filter((d) => d[0] === 'a').length, rec = Object.keys(DOCS).filter((d) => DOCS[d][5]), hr = rec.filter((d) => S.docs.includes(d)).length
+  const opt = S.docs.filter((d) => !must.includes(d)).length, fr = S.guard + kids.saved, an = S.docs.filter((d) => d[0] === 'a').length, rec = Object.keys(DOCS).filter((d) => DOCS[d][5]), hr = rec.filter((d) => S.docs.includes(d)).length
   const L = [['usual', 'Send my report the official way', true, ''], ['perfect', 'Delete everything. I saw nothing', opt <= 3, `Only for guards who hardly looked: 3 extra files or fewer. You have ${opt}.`], ['whistle', 'Send all the evidence to the outside world', S.docs.length >= 12, `Needs 12 files. You have ${S.docs.length}.`], ['last', 'Save the memories of the animatronics', fr >= 10 && an >= 3, `Needs 10 kids protected (you have ${fr}) and 3 animatronic records (you have ${an}).`], ['secret', 'Open the last folder', hr === rec.length && !!S.minis.archive, `Needs every Reclaim file (${hr} of ${rec.length}) and the puzzle on the Archive computer (${S.minis.archive ? 'done' : 'not done'}).`]]
   const c = modal(`<h2>What will you do, Oliver?</h2>${L.map((o) => `<p><button data-e="${o[0]}" ${o[2] ? '' : 'disabled'}>${o[1]}</button>${o[2] ? '' : `<br>${o[3]}`}</p>`).join('')}<div class="row"><button class="alt" id="q">Not yet. Let me look around</button></div>`); on(c, '#q', close); on(c, '[data-e]', (b) => ending(b.dataset.e))
 }
@@ -183,12 +182,11 @@ function things() {
   if (!(s.sup)) L.push({ x: sup.x, z: sup.z, r: 2, p: 0.4, t: 'Talk to your supervisor', f: () => say([[V, pick(['Smile, Oliver!', 'If you see something, say nothing. I mean, say something. To me. Quietly.', 'Have a Faz-terrific day!'])]]) })
   L.push({ x: A.cupcake.x, z: A.cupcake.z, r: 1.7, p: 0.3, t: 'Pat Mr. Cupcake', f: () => { sfx('pop'); toast('Mr. Cupcake blinks at you. Twice.'); if (!S.met.includes('cupcake')) S.met.push('cupcake') } }, { x: A.bombi.x, z: A.bombi.z, r: 1.5, p: 0.3, t: 'Pat Bombi', f: () => { sfx('servo'); sfx('pop'); toast('Bombi wobbles happily and chirps.'); if (!S.met.includes('bombi')) S.met.push('bombi') } })
   for (const id in DOCS) { const d = DOCS[id]; if (d[3] && d[2] <= S.day && !S.docs.includes(id) && !(id === 'p1' && S.day === 4 && s.id === 'photo')) L.push({ x: d[3][0], z: d[3][1], r: 1.7, p: 1, t: `Read: ${d[1]}`, f: () => readDoc(id) }) }
-  if (!isBase(lastRoom)) L.push(...kids.things(P, T, { toast, sfx }), ...glim.things({ toast, sfx }))
+  if (!isBase(lastRoom)) L.push(...kids.things(P, T, { toast, sfx }))
   if (S.cond) L.push({ x: 20.5, z: 53.3, r: 2, p: 1.2, t: 'Eat a slice of pizza (feel better)', f: () => { S.cond = 0; sfx('good'); toast('Delicious! You feel much better.') } }, { x: 71, z: 9.6, r: 1.6, p: 1.2, t: 'Get a snack (feel better)', f: () => { S.cond = 0; sfx('good'); toast('Crunchy! You feel better.') } })
   for (const [x, z, t, id] of [[50.4, 15.4, 'Play: Band Practice', 'band'], [58.4, 26.4, 'Play: Balloon Bonanza', 'balloon'], [68.6, 28.3, 'Play: Music Box', 'musicbox'], [65.3, 50, 'Play: Comedy Challenge', 'comedy'], [72.7, 16.4, 'Play: Maintenance Challenge', 'maint']]) L.push({ x, z, r: 1.9, p: 0.7, t, f: () => mini(id) })
   if (!hunt) L.push({ x: 19.5, z: 36.3, r: 1.8, p: 0.7, t: 'Play: Treasure Hunt', f: () => mini('treasure') }); if (S.day >= 4) L.push({ x: 10.4, z: 6.4, r: 1.7, p: 0.8, t: "Solve: Scorchtrap's Archive", f: () => mini('archive') })
   if (!locks.lift) L.push({ x: 15.2, z: 15, r: 1.8, p: 1.1, t: 'Ride the lift down', f: () => ride(91, 20, -E) }); L.push({ x: 89.2, z: 20, r: 1.8, p: 1.1, t: 'Ride the lift up', f: () => ride(17, 15, -E) })
-  if (!isBase(lastRoom) && glim.lock <= 0) L.push({ x: 40, z: 54.6, r: 2.6, p: 0.9, t: glim.lockWait > 0 ? `Door lock is recharging (${Math.ceil(glim.lockWait)})` : 'Lock the front doors for 40 seconds', f: () => { if (glim.lockWait > 0) return sfx('bad'); glim.lock = 40; glim.lockWait = 100; sfx('clank'); toast('Front doors locked! Mister Glimmer is stuck inside if he tries to leave.') } })
   return L.filter(Boolean)
 }
 function ride(x, z, yaw) { sfx('door'); sfx('clank'); P.x = x; P.z = z; P.yaw = yaw; P.y = 0; scorch.on = scorch.on && isBase(roomAt(x, z)); $('#vig').style.opacity = 0; if (isBase(roomAt(x, z)) && S.day === 5) scorch.on = true }
@@ -271,7 +269,7 @@ function tablet(app = 'FazVision') {
   if (app === 'FazVision') return showCam(0)
   if (app === 'FazTrack' || app === 'Map') { b.innerHTML = `<h2>${app}</h2><p>${app === 'Map' ? 'You are the red arrow. The gold diamond is your task.' : 'Live locations. (If a dot is wrong, please be wrong with it.)'}</p><canvas width="1000" height="820"></canvas>`; return drawMap() }
   if (app === 'FazCare') b.innerHTML = `<h2>FazCare</h2><table><tr><th>Unit</th><th>State</th><th>Health</th></tr>${NINE.map((i) => `<tr><td>${nameOf(i)}</td><td>${A[i].state}</td><td>${fixing === i ? '<b>NEEDS REPAIR</b>' : 'Good'}</td></tr>`).join('')}</table><p>To repair someone, find them and stand close.</p>`
-  if (app === 'Records') { b.innerHTML = `<h2>Records: ${S.docs.length} of ${Object.keys(DOCS).length}</h2>${Object.keys(DOCS).map((i) => S.docs.includes(i) ? `<p class="paper"><b>${esc(DOCS[i][1])}</b> (${KIND[DOCS[i][0]]})<br>${esc(DOCS[i][4])}</p>` : '').join('') || '<p>Nothing yet. Look for floating papers around the restaurant.</p>'}<p>Kids protected: ${S.guard + kids.saved + glim.stopped} of 45. Have one new chat with each animatronic every day.</p>` }
+  if (app === 'Records') { b.innerHTML = `<h2>Records: ${S.docs.length} of ${Object.keys(DOCS).length}</h2>${Object.keys(DOCS).map((i) => S.docs.includes(i) ? `<p class="paper"><b>${esc(DOCS[i][1])}</b> (${KIND[DOCS[i][0]]})<br>${esc(DOCS[i][4])}</p>` : '').join('') || '<p>Nothing yet. Look for floating papers around the restaurant.</p>'}<p>Kids protected: ${S.guard + kids.saved} of 45. Have one new chat with each animatronic every day.</p>` }
   if (app === 'Messages') b.innerHTML = `<h2>Messages</h2>${MSGS[S.day].map((m) => `<p class="paper"><b>${m[0]}</b><br>${m[1]}</p>`).join('')}`
   if (app === 'Tasks') b.innerHTML = `<h2>${DAYS[S.day].n}</h2><p><b>${esc(DAYS[S.day].t)}</b></p><ul>${STEPS[S.day].slice(0, S.step + 1).map((s, i) => `<li>${i < S.step ? '<s>' : ''}${esc(label(s))}${i < S.step ? '</s>' : ''}</li>`).join('')}</ul><h3>Timetable</h3><table>${[['6:00', 'Clock in'], ['7:00', 'Restaurant opens'], ['8:00', 'Morning parties'], ['9:00', 'Animatronic performances'], ['10:00', 'Security inspection'], ['11:00', 'Final checks'], ['12:00', 'Shift ends']].map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`
 }
@@ -354,7 +352,7 @@ const papers = {}; { const g = new THREE.BoxGeometry(0.24, 0.32, 0.012), m = new
 const camRoom = () => camView ? camView[1] : mode === 'menu' ? 'hall' : lastRoom
 
 // ---------- every frame ----------
-const hc = new THREE.Color(); let bright = 1, hudT = 0, slow = 0
+const hc = new THREE.Color(); let bright = 0.3, hudT = 0, slow = 0
 function updatePlayer(dt) {
   let f = (K.f ? 1 : 0) - (K.b ? 1 : 0) - inp.y, s = (K.r ? 1 : 0) - (K.l ? 1 : 0) + inp.x; const l = Math.hypot(f, s); if (dlg || dead) f = s = 0; else if (l > 1) { f /= l; s /= l }
   const run = K.run || l > 0.93 && touch, v = run ? 5.6 : 3.2, sn = Math.sin(P.yaw), cs = Math.cos(P.yaw); const mvd = Math.min(1, Math.hypot(f, s)); P.x += (-sn * f + cs * s) * v * dt; P.z += (-cs * f - sn * s) * v * dt; collide(P, 0.34)
@@ -362,14 +360,10 @@ function updatePlayer(dt) {
   P.y = lerp(P.y, heightAt(P.x, P.z), 1 - Math.exp(-dt * 12)); const pb = P.bob; P.bob += mvd * v * dt * 1.9; if (Math.floor(P.bob / Math.PI) !== Math.floor(pb / Math.PI)) sfx('step')
   const r = roomAt(P.x, P.z); if (r && r !== lastRoom) { lastRoom = r; if (r === 'hidden' || r === 'archive') toast(ROOMS[r][0]) }
 }
-// Title screen: a dim corridor. Every time the lights flicker, Mister Glimmer is closer.
-const titleBeat = () => { const u = (T % 24) / 6; return { n: Math.floor(u), dark: u % 1 > 0.94 || u % 1 < 0.03 } }
-function drawGlim(dt) {
-  const g = glim, r = g.rig.root, title = mode === 'menu' && !viewer, b = titleBeat(); r.visible = title ? !b.dark : g.on && !viewer && !isBase(camRoom()); if (!r.visible) return
-  if (title) { r.position.set(56, 0, [5, 9.5, 13.5, 16.6][b.n]); r.rotation.y = 0 } else { g.y = lerp(g.y, heightAt(g.x, g.z), 1 - Math.exp(-dt * 10)); r.position.set(g.x, g.y, g.z); r.rotation.y = g.yaw } g.rig.animate(T, !title && g.mv)
-}
+// Title screen: a dim, empty corridor with flickering lights
+const titleBeat = () => { const u = (T % 24) / 6; return { dark: u % 1 > 0.94 || u % 1 < 0.03 } }
 function hud(dt) {
-  if ((hudT -= dt) > 0) return; hudT = 0.1; $('#clock').innerHTML = `${clockText()}<small>${DAYS[S.day].n}, ${ROOMS[lastRoom]?.[0] || ''}</small>`; $('#task').innerHTML = `<b>Task</b> ${esc(label(step()))}`; const c = $('#cond'); c.className = 'c' + Math.min(S.cond, 2); c.textContent = ['Normal', 'Warning', 'Critical'][Math.min(S.cond, 2)]; const kt = isBase(lastRoom) ? '' : kids.text() + glim.text(); $('#kids').innerHTML = kt; $('#kids').style.display = kt ? 'block' : 'none'
+  if ((hudT -= dt) > 0) return; hudT = 0.1; $('#clock').innerHTML = `${clockText()}<small>${DAYS[S.day].n}, ${ROOMS[lastRoom]?.[0] || ''}</small>`; $('#task').innerHTML = `<b>Task</b> ${esc(label(step()))}`; const c = $('#cond'); c.className = 'c' + Math.min(S.cond, 2); c.textContent = ['Normal', 'Warning', 'Critical'][Math.min(S.cond, 2)]; const kt = isBase(lastRoom) ? '' : kids.text(); $('#kids').innerHTML = kt; $('#kids').style.display = kt ? 'block' : 'none'
   use = null; if (mode === 'play' && !dlg && !dead) { let b = -1; for (const t of things()) { const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d > t.r) continue; const f = (dx * -Math.sin(P.yaw) + dz * -Math.cos(P.yaw)) / (d || 1); if (f < 0.35 && d > 0.8) continue; const q = f * 1.5 + t.p - d * 0.35 + 3; if (q > b) { b = q; use = t } } } const p = $('#prompt'); p.style.display = use ? 'block' : 'none'; if (use) p.textContent = (touch ? 'Use: ' : 'E: ') + use.t
 }
 function marker() {
@@ -386,12 +380,12 @@ function lights(dt) {
 function tick(dt) {
   T += dt; const run = mode === 'play'
   if (run && !dead) {
-    updatePlayer(dt); if (!dlg) S.clock = Math.min(S.clock + dt * 0.62, step().id === 'out' || step().id === 'choose' ? 719 : 705); events(); updHunt(dt); if (!dlg) { kids.update(dt, { P, bb: A.bb, day: S.day, route: path, toast, sfx, hunted: glim.kid, busy: isBase(lastRoom) }); glim.update({ P, dt, day: S.day, clock: S.clock, route: path, move, toast, sfx, busy: isBase(lastRoom), kids, guard: step().id === 'guard' }); for (const id of NINE) if (!S.met.includes(id) && near(A[id].x, A[id].z, 7) && !isBase(lastRoom)) S.met.push(id) } if (empty > 0) empty -= dt; const s = step(); if (s.check && !dlg && s.check()) { sfx('good'); nextStep() }
+    updatePlayer(dt); if (!dlg) S.clock = Math.min(S.clock + dt * 0.62, step().id === 'out' || step().id === 'choose' ? 719 : 705); events(); updHunt(dt); if (!dlg) { kids.update(dt, { P, bb: A.bb, day: S.day, route: path, toast, sfx, rescue: step().id === 'rescue', busy: isBase(lastRoom) }); for (const id of NINE) if (!S.met.includes(id) && near(A[id].x, A[id].z, 7) && !isBase(lastRoom)) S.met.push(id) } if (empty > 0) empty -= dt; const s = step(); if (s.check && !dlg && s.check()) { sfx('good'); nextStep() }
   }
   if (run || mode === 'menu' || mode === 'tab') { for (const id in A) brain(A[id], dt); if (mode !== 'menu') updSup(dt) }
   for (const id in A) drawA(A[id], dt); updSuit(dt); updScorch(dt); if (mode === 'menu') sup.rig.root.visible = false
   const open = S.clock >= 420 && !viewer && !isBase(camRoom()) && mode !== 'menu'; for (const c of crowd) { const v = c.rig.root.visible = open && (S.clock > 480 || c.i % 2) && (S.clock < 690 || c.i % 3 === 0) && !(S.day === 5 && S.clock > 600 && c.i % 4); if (v && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 30) { const happy = !c.mv && (c.name ? c.fun > 70 || T < (c.hop || 0) : c.i % 3 === 0), w = c.mv ? Math.sin(T * 11) * 0.6 : 0; c.rig.root.position.x = c.x; c.rig.root.position.z = c.z; if (c.name) c.rig.root.rotation.y = c.yaw; c.rig.legL.rotation.x = w; c.rig.legR.rotation.x = -w; c.rig.root.position.y = heightAt(c.x, c.z) + (happy ? Math.abs(Math.sin(T * 4 + c.i)) * 0.06 : 0); c.rig.armL.rotation.x = happy ? -2.6 + Math.sin(T * 8 + c.i) * 0.3 : -0.3 + Math.sin(T * 1.5 + c.i) * 0.15; c.rig.armR.rotation.x = happy ? -2.6 - Math.sin(T * 8 + c.i) * 0.3 : -0.2 } }
-  drawGlim(dt); for (const f of live) f(T, dt)
+  for (const f of live) f(T, dt)
   for (const d of doors) if (d.m) { const o = !(d.lock && locks[d.lock]) && (Math.hypot(d.x - P.x, d.z - P.z) < 2.6 || T < (d.force || 0) || Math.hypot(d.x - A.bb.x, d.z - A.bb.z) < 1.9 || kids.kids.some((k) => k.st && Math.hypot(d.x - k.x, d.z - k.z) < 1.6) || (suit.on && Math.hypot(d.x - suit.x, d.z - suit.z) < 1.9)) ? 1 : 0; if (o && d.t < 0.02 && d.want !== 1 && near(d.x, d.z, 9)) sfx('door'); d.want = o; d.t = lerp(d.t, o, 1 - Math.exp(-dt * 8)); d.m.position.y = d.t * 2.72; d.m.visible = d.t < 0.97; d.lm.color.setHex(d.lock && locks[d.lock] ? 0xff3030 : 0x35ff8a) }
   for (const id in papers) { const d = DOCS[id], p = papers[id], v = p.visible = mode !== 'menu' && !viewer && d[2] <= S.day && !S.docs.includes(id) && isBase(roomAt(...d[3])) === isBase(camRoom()); if (v) { p.position.set(d[3][0], 1.25 + Math.sin(T * 2 + d[3][0]) * 0.06, d[3][1]); p.rotation.y = T } }
   if (viewer) { const h = CAST_H(); cam.position.set(h * 0.32, -60 + h * 0.56, h * 1.35); cam.rotation.set(-0.06, 0.02, 0); viewer.rig.root.rotation.y = 0.1 + Math.sin(T * 0.5) * 0.9; animate(viewer.rig, T, dt, { mode: Math.sin(T * 0.4) > 0.3 ? 'perform' : '' }) } else if (camView) { cam.position.set(...camView[2]); cam.lookAt(...camView[3]); cam.rotation.y += Math.sin(T * 0.4) * 0.12 } else if (mode === 'menu') { const w = cam.aspect > 1; cam.position.set(56 + Math.sin(T * 0.3) * 0.12, 1.65, 21.4); cam.rotation.set(0.02, w ? 0.36 : 0, 0) } else { cam.position.set(P.x, P.y + 1.66 + Math.sin(P.bob * 2) * 0.022, P.z); cam.rotation.set(P.pitch, P.yaw, dead ? Math.sin(T * 60) * 0.03 : 0) }
@@ -403,4 +397,4 @@ let last = performance.now()
 function frame(n) { requestAnimationFrame(frame); const raw = (n - last) / 1000, dt = Math.min(raw, 0.05); last = n; tick(dt); if (location.hash !== '#test-fast') R.render(scene, cam); if (document.visibilityState === 'visible' && mode === 'play' && raw < 0.5) { slow = lerp(slow, raw, 0.02); if (slow > 0.045 && S.set.quality > 0 && T > 8) { S.set.quality -= 0.5; slow = 0; resize(); toast('Picture quality lowered so the game runs smoothly.') } } }
 music('welcome'); menu(); requestAnimationFrame(frame)
 addEventListener('pointerdown', audioOn, { once: true }); addEventListener('keydown', audioOn, { once: true })
-if (location.hash.startsWith('#test')) window.DS = { kids, glim, get use() { return use }, get dead() { return dead }, get room() { return lastRoom }, doUse, menu, gallery, workshop, credits, tablet, mini, S, P, A, STEPS, step, tick, nextStep, startDay, things, scorch, suit, get mode() { return mode }, get dlg() { return dlg }, nextLine, close, path, roomAt, heightAt, locks, NINE, DOCS, HOME, spot, caught, ending, render: () => R.render(scene, cam) }
+if (location.hash.startsWith('#test')) window.DS = { kids, get use() { return use }, get dead() { return dead }, get room() { return lastRoom }, doUse, menu, gallery, workshop, credits, tablet, mini, S, P, A, STEPS, step, tick, nextStep, startDay, things, scorch, suit, get mode() { return mode }, get dlg() { return dlg }, nextLine, close, path, roomAt, heightAt, locks, NINE, DOCS, HOME, spot, caught, ending, render: () => R.render(scene, cam) }
