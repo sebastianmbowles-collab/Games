@@ -51,3 +51,7 @@ Private Shelly, a white egg, fights in Egg War III to win back the Golden Egg fr
 
 Supplies built in the factory carry into the other modes. Voice lines are listed in `EggshellVoiceScript.md`; recordings go in a `voices/` folder.
 Source lives in `src/eggshell/`; rebuild the file with `sh src/eggshell/build.sh`.
+
+## MUM QUEST: THE FAMILY FEAST
+
+`MumQuest.html` is the sister game to `dad-quest.html`, all in one file. Mum wins back the family cake with help from her two greatest heroes: Big Yiayia (wooden spoon, "Dinner's ready!" and a cooking game) and Big Bapou ("Survey says!", double jump and a round of Family Feud). Bosses: Sebby, Ivy and the Mega Cake of Doom. To change the quiz, edit the `FEUD` list.
